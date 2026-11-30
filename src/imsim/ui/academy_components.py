@@ -469,7 +469,10 @@ def lesson_compact_summary_children(state: SimulationState) -> list:
         html.Div(
             [
                 html.Span(headline, className="lesson-compact-pill lesson-compact-pill-strong"),
-                *[html.Span(row, className="lesson-compact-pill lesson-compact-pill-strong") for row in objective_rows],
+                *[
+                    html.Span(row, className="lesson-compact-pill lesson-compact-pill-strong")
+                    for row in objective_rows
+                ],
             ],
             className="lesson-compact-inline"
             + (" goals-met" if evaluation and evaluation.passed else ""),
