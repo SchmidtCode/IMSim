@@ -477,7 +477,7 @@ def lesson_compact_summary_children(state: SimulationState) -> list:
             className="lesson-compact-inline"
             + (" goals-met" if evaluation and evaluation.passed else ""),
         ),
-    ] 
+    ]
 
 
 def academy_level_card_children(level_index: int, state: SimulationState) -> list:
