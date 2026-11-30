@@ -436,12 +436,20 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     page.locator("#academy-simulator-button").click()
     if width == 390:
         page.locator("#theme-toggle").click()
-    headings = page.locator(".simulator-metrics .metric-label")
-    expect(headings).to_have_count(5)
-    assert headings.evaluate_all(
-        "nodes => nodes.every(n => parseFloat(getComputedStyle(n).fontSize) >= 18)"
-    )
-    policy = page.locator("details").filter(has=page.get_by_text("Global parameters", exact=True))
+        expect(page.locator("#inventory-table-grid")).to_have_class(
+            re.compile("ag-theme-quartz-dark")
+        )
+    # Dash can replace the metric headings during a refresh. Measure the current nodes together.
+    heading_sizes = page.wait_for_function(
+        """() => {
+            const headings = document.querySelectorAll('.simulator-metrics .metric-label');
+            if (headings.length !== 5) return false;
+            return Array.from(headings, heading => parseFloat(getComputedStyle(heading).fontSize));
+        }""",
+        timeout=5000,
+    ).json_value()
+    assert min(heading_sizes) >= 18, heading_sizes
+    policy = page.locator("details").filter(has=page.get_by_text("Global Parameters", exact=True))
     assert not policy.evaluate("node => node.open")
     expect(page.locator("#apply-asq-button")).not_to_be_visible()
     policy.locator("summary").click()
@@ -466,7 +474,10 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     expect(expedite).to_be_disabled()
     grid = page.locator("#po-overview-grid")
     selection = grid.locator(".ag-header-select-all input")
-    expect(grid.get_by_text("No open purchase orders")).to_be_visible()
+    empty_orders = grid.locator(".ag-overlay-no-rows-center").filter(
+        has_text="No open purchase orders"
+    )
+    expect(empty_orders).to_be_visible()
     page.locator("#po-overview-close").click()
     page.locator("#place-custom-order-button").click()
     first_cell = page.locator("#custom-order-grid [role=gridcell]").first
@@ -484,6 +495,6 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     expect(cancel).to_be_enabled()
     expect(expedite).to_be_enabled()
     cancel.click()
-    expect(grid.get_by_text("No open purchase orders")).to_be_visible()
+    expect(empty_orders).to_be_visible()
     expect(cancel).to_be_disabled()
     assert errors == []
