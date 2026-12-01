@@ -20,6 +20,7 @@ from ..services.training import (
     reset_progress_state,
     simulator_view_allowed,
     unlock_all_academy_levels,
+    uses_simulator_layout,
     visible_columns,
     visible_panels,
 )
@@ -42,9 +43,12 @@ def dashboard_shell_class_name(state) -> str:
         level = active_level(state)
         variant = active_layout_variant(state).replace("_", "-")
         level_class = f" lesson-level-{level.index}" if level is not None else ""
-        return f"{dashboard_class} lesson-dashboard{level_class} lesson-layout-{variant}"
+        layout_class = " simulator-layout" if uses_simulator_layout(state) else ""
+        return (
+            f"{dashboard_class} lesson-dashboard{level_class} lesson-layout-{variant}{layout_class}"
+        )
     if state.training.current_view == "simulator":
-        return f"{dashboard_class} simulator-dashboard"
+        return f"{dashboard_class} simulator-dashboard simulator-layout"
     return dashboard_class
 
 

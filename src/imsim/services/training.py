@@ -938,6 +938,15 @@ def visible_panels(state: SimulationState) -> frozenset[str]:
     return level.visible_panels
 
 
+def uses_simulator_layout(state: SimulationState) -> bool:
+    """Whether the dashboard uses the simulator workspace arrangement.
+
+    Lessons that show the KPI strip run the full workspace, so they reuse the
+    simulator layout instead of a lesson-specific one.
+    """
+    return "kpi" in visible_panels(state)
+
+
 def visible_columns(state: SimulationState) -> tuple[str, ...]:
     if state.training.current_view == "simulator":
         return FULL_SIMULATOR_COLUMNS

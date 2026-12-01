@@ -1629,45 +1629,45 @@ body {
   min-width: 0;
 }
 
-.dashboard-shell.simulator-dashboard {
+.dashboard-shell.simulator-layout {
   display: grid;
   gap: 0.85rem;
 }
 
-.dashboard-shell.simulator-dashboard .dashboard-rail-column {
+.dashboard-shell.simulator-layout .dashboard-rail-column {
   display: grid;
   align-content: start;
   gap: 0.85rem;
 }
 
-.dashboard-shell.simulator-dashboard .dashboard-main-column {
+.dashboard-shell.simulator-layout .dashboard-main-column {
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
 }
 
-.dashboard-shell.simulator-dashboard .dashboard-main-layout,
-.dashboard-shell.simulator-dashboard .dashboard-insights-row,
-.dashboard-shell.simulator-dashboard .dashboard-detail-row {
+.dashboard-shell.simulator-layout .dashboard-main-layout,
+.dashboard-shell.simulator-layout .dashboard-insights-row,
+.dashboard-shell.simulator-layout .dashboard-detail-row {
   --bs-gutter-x: 0.85rem;
   --bs-gutter-y: 0.85rem;
 }
 
-.dashboard-shell.simulator-dashboard .dashboard-main-layout,
-.dashboard-shell.simulator-dashboard .dashboard-insights-row,
-.dashboard-shell.simulator-dashboard .dashboard-detail-row {
+.dashboard-shell.simulator-layout .dashboard-main-layout,
+.dashboard-shell.simulator-layout .dashboard-insights-row,
+.dashboard-shell.simulator-layout .dashboard-detail-row {
   margin: 0 !important;
 }
 
-.dashboard-shell.simulator-dashboard #actions-panel > .card,
-.dashboard-shell.simulator-dashboard #policy-panel > .card,
-.dashboard-shell.simulator-dashboard #session-panel > .card,
-.dashboard-shell.simulator-dashboard #graph-panel > .card,
-.dashboard-shell.simulator-dashboard #service-panel > .card,
-.dashboard-shell.simulator-dashboard #costs-panel > .card,
-.dashboard-shell.simulator-dashboard #sales-panel > .card,
-.dashboard-shell.simulator-dashboard #inventory-panel > .card,
-.dashboard-shell.simulator-dashboard #exceptions-panel > .card {
+.dashboard-shell.simulator-layout #actions-panel > .card,
+.dashboard-shell.simulator-layout #policy-panel > .card,
+.dashboard-shell.simulator-layout #session-panel > .card,
+.dashboard-shell.simulator-layout #graph-panel > .card,
+.dashboard-shell.simulator-layout #service-panel > .card,
+.dashboard-shell.simulator-layout #costs-panel > .card,
+.dashboard-shell.simulator-layout #sales-panel > .card,
+.dashboard-shell.simulator-layout #inventory-panel > .card,
+.dashboard-shell.simulator-layout #exceptions-panel > .card {
   margin: 0 !important;
 }
 
@@ -1898,16 +1898,16 @@ body {
   min-height: 19rem;
 }
 
-.dashboard-shell.simulator-dashboard #graph-panel {
+.dashboard-shell.simulator-layout #graph-panel {
   min-height: 30rem;
 }
 
-.dashboard-shell.simulator-dashboard #graph-panel > .card,
-.dashboard-shell.simulator-dashboard #graph-panel > .card > .card-body {
+.dashboard-shell.simulator-layout #graph-panel > .card,
+.dashboard-shell.simulator-layout #graph-panel > .card > .card-body {
   min-height: 30rem;
 }
 
-.dashboard-shell.simulator-dashboard #inventory-graph {
+.dashboard-shell.simulator-layout #inventory-graph {
   min-height: 26rem;
 }
 
@@ -4105,7 +4105,7 @@ body {
   aspect-ratio: 2;
   overflow: hidden;
   border-radius: 100vw 100vw 0 0;
-  background: conic-gradient(from 270deg at 50% 100%, var(--imsim-teal) var(--fill-angle), var(--imsim-goal-track) 0 171deg, var(--imsim-goal-pass) 0);
+  background: conic-gradient(from 270deg at 50% 100%, var(--imsim-teal) var(--fill-angle), var(--imsim-goal-track) 0 var(--target-angle, 171deg), var(--imsim-goal-pass) 0);
 }
 .fill-gauge strong {
   position: absolute;
@@ -4123,11 +4123,11 @@ body {
   display: none;
 }
 
-.simulator-dashboard #session-panel .session-card {
+.simulator-layout #session-panel .session-card {
   margin-top: 0 !important;
 }
 
-.simulator-dashboard #actions-panel .imsim-button:not(.button-primary) {
+.simulator-layout #actions-panel .imsim-button:not(.button-primary) {
   background: var(--imsim-secondary);
   color: white;
 }
@@ -4144,35 +4144,35 @@ body {
 
 
 @media (min-width: 1200px) {
-  .simulator-dashboard #session-panel {
+  .simulator-layout #session-panel {
     order: -1;
   }
 
-  .simulator-dashboard:has(.simulator-metrics) {
+  .simulator-layout:has(.simulator-metrics) {
     display: grid;
     grid-template-columns: minmax(17rem, var(--imsim-size-dashboard-rail-max)) minmax(0, 1fr);
     gap: var(--imsim-lesson-gap);
   }
 
-  .simulator-dashboard .experience-banner-card {
+  .simulator-layout .experience-banner-card {
     grid-column: 1 / -1;
   }
 
-  .simulator-dashboard:has(.simulator-metrics) .dashboard-main-layout {
+  .simulator-layout:has(.simulator-metrics) .dashboard-main-layout {
     display: contents;
   }
 
-  .simulator-dashboard .dashboard-kpi-strip {
+  .simulator-layout .dashboard-kpi-strip {
     grid-column: 2;
     grid-row: 2;
   }
 
-  .simulator-dashboard .dashboard-rail-column {
+  .simulator-layout .dashboard-rail-column {
     grid-column: 1;
     grid-row: 2 / span 2;
   }
 
-  .simulator-dashboard .dashboard-main-column {
+  .simulator-layout .dashboard-main-column {
     grid-column: 2;
   }
 
@@ -4376,4 +4376,33 @@ body {
 
 @media (max-width: 767.98px) {
   .academy-next-action { justify-self: center; }
+}
+
+/* Lessons with the KPI strip (14-16, 19) reuse the simulator workspace.
+   The shared .simulator-layout rules above place the panels; these reset the
+   lesson-only spacing and sizing that would otherwise win on specificity. */
+@media (min-width: 1200px) {
+  #dashboard-shell.lesson-dashboard.simulator-layout {
+    grid-template-rows: none;
+  }
+
+  #dashboard-shell.lesson-dashboard.simulator-layout .experience-banner-card,
+  #dashboard-shell.lesson-dashboard.simulator-layout .dashboard-kpi-strip {
+    margin-bottom: 0 !important;
+  }
+
+  #dashboard-shell.lesson-dashboard.simulator-layout .dashboard-rail-column {
+    display: grid;
+    align-content: start;
+    gap: var(--imsim-lesson-gap);
+    max-width: none;
+  }
+
+  #dashboard-shell.lesson-dashboard.simulator-layout #graph-panel {
+    margin-bottom: 0;
+  }
+
+  #dashboard-shell.lesson-dashboard.simulator-layout #inventory-graph {
+    min-height: 26rem;
+  }
 }

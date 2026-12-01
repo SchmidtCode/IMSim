@@ -7,7 +7,12 @@ from dash import html
 
 from ..models import InventoryItem, SimulationState
 from ..services.planning import format_money, item_on_order
-from ..services.training import active_layout_variant, active_level, lesson_days_remaining
+from ..services.training import (
+    active_layout_variant,
+    active_level,
+    lesson_days_remaining,
+    uses_simulator_layout,
+)
 
 
 def _lesson_snapshot_table(
@@ -451,16 +456,30 @@ def _last_30_day_counts(state: SimulationState) -> tuple[int, int] | None:
     return None  # Older saves have inventory history without daily order totals.
 
 
-def _service_gauge(rate: float | None, period: str, empty_label: str):
+_DEFAULT_FILL_RATE_TARGET = 0.95
+
+
+def _fill_rate_target(state: SimulationState) -> float:
+    level = active_level(state)
+    if level is None:
+        return _DEFAULT_FILL_RATE_TARGET
+    return float(level.win_conditions.get("fill_rate_min", _DEFAULT_FILL_RATE_TARGET))
+
+
+def _service_gauge(rate: float | None, period: str, empty_label: str, target: float):
+    target_label = f"Target: {target:.0%}"
     return html.Div(
         [
             html.Div(
                 html.Strong("—" if rate is None else f"{rate:.1%}"),
                 className="fill-gauge",
-                style={"--fill-angle": f"{180 * (rate or 0)}deg"},
+                style={
+                    "--fill-angle": f"{180 * (rate or 0)}deg",
+                    "--target-angle": f"{180 * target}deg",
+                },
             ),
             html.Small(
-                "Target: 95%" if rate is not None else f"{empty_label} · Target: 95%",
+                target_label if rate is not None else f"{empty_label} · {target_label}",
                 className="helper-copy",
             ),
         ],
@@ -507,7 +526,8 @@ def build_kpi_strip(state: SimulationState) -> list:
         ("Turns", fmt_ratio(turns), "neutral", "COGS / avg inventory"),
         ("GMROI", fmt_ratio(gmroi), "neutral", "Gross margin return"),
     )
-    if state.training.current_view == "simulator":
+    if uses_simulator_layout(state):
+        target = _fill_rate_target(state)
         counts = _last_30_day_counts(state)
         rolling_rate = 1 - counts[1] / counts[0] if counts and counts[0] else None
         return [
@@ -527,13 +547,14 @@ def build_kpi_strip(state: SimulationState) -> list:
                                 persistence_type="session",
                                 class_name="fill-toggle",
                             ),
-                            _service_gauge(fill_rate, "all", "No orders yet"),
+                            _service_gauge(fill_rate, "all", "No orders yet", target),
                             _service_gauge(
                                 rolling_rate,
                                 "rolling",
                                 "No orders in this period"
                                 if counts is not None
                                 else "Collecting 30-day history",
+                                target,
                             ),
                         ],
                         className="metric-card fill-card",
