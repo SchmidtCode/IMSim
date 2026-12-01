@@ -13,6 +13,7 @@
   --imsim-goal-pass: #cfe3dd;
   --imsim-bg-top: #fcfcf9;
   --imsim-bg: #eef1ec;
+  --imsim-dark-page-bg: #0c1523;
   --imsim-surface: rgba(255, 255, 255, 0.92);
   --imsim-surface-strong: #fcfdf9;
   --imsim-ink: #15231f;
@@ -89,6 +90,12 @@
 }
 
 /* Base shell */
+/* Set by assets/theme.js before Dash renders, so a dark theme never flashes light. */
+html[data-imsim-theme="dark"] {
+  color-scheme: dark;
+  background-color: var(--imsim-dark-page-bg);
+}
+
 body {
   font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
   line-height: 1.5;
@@ -115,7 +122,7 @@ body {
   --imsim-goal-track: #543c47;
   --imsim-goal-pass: #28524b;
   --imsim-bg-top: #08111d;
-  --imsim-bg: #0c1523;
+  --imsim-bg: var(--imsim-dark-page-bg);
   --imsim-surface: #132033;
   --imsim-surface-strong: #1a2a3e;
   --imsim-ink: #e6eefc;
