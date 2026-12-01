@@ -404,8 +404,30 @@ def test_mobile_github_restore_button_follows_page_content(browser_page, width):
 
 
 @pytest.mark.parametrize("width", [390, 1440])
-def test_completed_lesson_opens_next_lesson(browser_page, width):
+def test_completed_lesson_opens_next_lesson(browser_page, dash_app, width):
+    from threading import Event
+
+    from flask import request
     from playwright.sync_api import expect
+
+    completion_delayed = Event()
+    overlapping_tick = Event()
+
+    @dash_app.server.after_request
+    def delay_lesson_completion(response):
+        if request.path != "/_dash-update-component":
+            return response
+        changes = (request.get_json(silent=True) or {}).get("changedPropIds", [])
+        if "interval-component.n_intervals" not in changes:
+            return response
+        if completion_delayed.is_set():
+            overlapping_tick.set()
+        elif response.is_json:
+            data = response.get_json().get("response", {})
+            if data.get("sim-status", {}).get("children") == "Status: Lesson complete":
+                completion_delayed.set()
+                overlapping_tick.wait(timeout=5)
+        return response
 
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
@@ -418,6 +440,7 @@ def test_completed_lesson_opens_next_lesson(browser_page, width):
     expect(next_lesson).to_be_visible(timeout=45000)
     next_lesson.click(timeout=5000)
     expect(page.locator("#lesson-title")).to_have_text("Basic Ordering and PNA")
+    assert overlapping_tick.is_set()
     assert errors == []
 
 
