@@ -4309,21 +4309,27 @@ body {
   display: block;
   margin: 1rem 0 0 auto;
 }
-.lesson-level-1 #session-panel .session-card {
+/* Lessons show the day/objectives and speed blocks as standalone cards rather
+   than nesting them in a session card. The simulator keeps one combined card. */
+#dashboard-shell.lesson-dashboard #session-panel > .session-card {
   background: transparent;
   border: 0;
   box-shadow: none;
 }
-#dashboard-shell.lesson-level-1 #session-panel > .card > .card-body {
+#dashboard-shell.lesson-dashboard #session-panel > .session-card > .card-body {
   padding: 0;
+}
+
+.lesson-dashboard #session-panel :is(.session-primary-block, .session-speed-block) {
+  background: var(--imsim-surface);
+}
+
+#dashboard-shell.lesson-dashboard #session-panel .session-metrics-grid {
+  gap: var(--imsim-lesson-gap);
 }
 
 .lesson-level-1 .session-metrics-grid {
   grid-template-columns: 1fr;
-}
-
-.lesson-level-1 :is(.session-primary-block, .session-speed-block) {
-  background: var(--imsim-surface);
 }
 
 .lesson-level-1 #service-panel-title {

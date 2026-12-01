@@ -21,6 +21,7 @@ from ..ui.components import (
     service_card_children,
 )
 from ..ui.grids import build_inventory_rows
+from ..ui.layout_dashboard import SIM_SPEED_MAX, SIM_SPEED_MIN, sim_speed_label
 from .common import CallbackRegistrarContext
 
 
@@ -275,11 +276,6 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
     def set_sim_speed(ticks_per_second):
         if ticks_per_second is None:
             raise PreventUpdate
-        ticks_per_second = max(0.5, float(ticks_per_second))
+        ticks_per_second = min(SIM_SPEED_MAX, max(SIM_SPEED_MIN, float(ticks_per_second)))
         interval_ms = int(round(1000.0 / ticks_per_second))
-        label = (
-            "1 tick/sec"
-            if abs(ticks_per_second - 1.0) < 1e-9
-            else f"{ticks_per_second:.1f} ticks/sec"
-        )
-        return interval_ms, label
+        return interval_ms, sim_speed_label(ticks_per_second)

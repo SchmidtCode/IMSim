@@ -15,6 +15,19 @@ from .primitives import (
     toggle_field,
 )
 
+# Ticks per second. The floor allows one simulated day every four seconds.
+SIM_SPEED_MIN = 0.25
+SIM_SPEED_MAX = 6.0
+SIM_SPEED_STEP = 0.25
+SIM_SPEED_DEFAULT = 1.0
+
+
+def sim_speed_label(ticks_per_second: float) -> str:
+    if abs(ticks_per_second - 1.0) < 1e-9:
+        return "1 tick/sec"
+    return f"{ticks_per_second:g} ticks/sec"
+
+
 _GRAPH_CONFIG = {
     "responsive": True,
     "displaylogo": False,
@@ -246,16 +259,16 @@ def _session_panel() -> html.Div:
                                 className="panel-title",
                             ),
                             html.Div(
-                                "1 tick/sec",
+                                sim_speed_label(SIM_SPEED_DEFAULT),
                                 id="sim-speed-readout",
                                 className="speed-readout",
                             ),
                             dcc.Slider(
                                 id="sim-speed-slider",
-                                min=0.5,
-                                max=6.0,
-                                step=0.5,
-                                value=1.0,
+                                min=SIM_SPEED_MIN,
+                                max=SIM_SPEED_MAX,
+                                step=SIM_SPEED_STEP,
+                                value=SIM_SPEED_DEFAULT,
                                 marks=None,
                                 updatemode="drag",
                                 allow_direct_input=False,
