@@ -5,10 +5,11 @@ import os
 import re
 import tempfile
 import time
+from abc import ABC, abstractmethod
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
-from typing import Any, Protocol
+from typing import Any
 
 from sqlalchemy import JSON, DateTime, Integer, String, create_engine, inspect, select, text, update
 from sqlalchemy.exc import IntegrityError
@@ -38,16 +39,32 @@ def normalize_session_id(session_id: str) -> str:
     return normalized
 
 
-class SessionRepository(Protocol):
+class SessionRepository(ABC):
+    """Storage for per-browser simulation sessions.
+
+    Implementations use optimistic concurrency: ``save`` must raise
+    ``SessionConflictError`` when the stored revision no longer matches
+    ``state.revision``, and must bump ``state.revision`` after a write.
+    """
+
+    @abstractmethod
     def get_or_create(self, session_id: str) -> SimulationState: ...
 
+    @abstractmethod
     def save(self, session_id: str, state: SimulationState) -> None: ...
 
-    def reset(self, session_id: str) -> SimulationState: ...
-
+    @abstractmethod
     def pause_all(self) -> None: ...
 
-    def persist_all(self) -> None: ...
+    def reset(self, session_id: str) -> SimulationState:
+        session_id = normalize_session_id(session_id)
+        state = default_state()
+        self.save(session_id, state)
+        return state.clone()
+
+    def persist_all(self) -> None:
+        """Flush buffered state. Both built-in repositories write through on save."""
+        return None
 
 
 class Base(DeclarativeBase):
@@ -63,7 +80,7 @@ class SessionStateRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
-class FileSessionRepository:
+class FileSessionRepository(SessionRepository):
     def __init__(self, config: IMSimConfig):
         self._config = config
         self._lock = RLock()
@@ -107,12 +124,6 @@ class FileSessionRepository:
             self._write_path(path, snapshot)
             state.revision = snapshot.revision
 
-    def reset(self, session_id: str) -> SimulationState:
-        session_id = normalize_session_id(session_id)
-        state = default_state()
-        self.save(session_id, state)
-        return state.clone()
-
     def pause_all(self) -> None:
         with self._lock:
             for path in self._session_dir.glob("*.json"):
@@ -122,9 +133,6 @@ class FileSessionRepository:
                 state.is_initialized = False
                 state.revision += 1
                 self._write_path(path, state)
-
-    def persist_all(self) -> None:
-        return None
 
     def _load_path(self, path: Path) -> SimulationState | None:
         if not path.exists():
@@ -164,7 +172,7 @@ class FileSessionRepository:
                 time.sleep(_WINDOWS_REPLACE_RETRY_DELAY_SECONDS)
 
 
-class DatabaseSessionRepository:
+class DatabaseSessionRepository(SessionRepository):
     def __init__(self, config: IMSimConfig):
         if not config.database_url:
             raise ValueError("DatabaseSessionRepository requires IMSIM_DATABASE_URL.")
@@ -251,12 +259,6 @@ class DatabaseSessionRepository:
             session.commit()
             state.revision = snapshot.revision
 
-    def reset(self, session_id: str) -> SimulationState:
-        session_id = normalize_session_id(session_id)
-        state = default_state()
-        self.save(session_id, state)
-        return state.clone()
-
     def pause_all(self) -> None:
         with self._lock, self._session_factory() as session:
             records = session.scalars(select(SessionStateRecord)).all()
@@ -268,9 +270,6 @@ class DatabaseSessionRepository:
                 record.revision = state.revision
                 record.updated_at = datetime.now(UTC)
             session.commit()
-
-    def persist_all(self) -> None:
-        return None
 
     def _initialize_schema(self) -> None:
         lock_id = 1847349125

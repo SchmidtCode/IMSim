@@ -16,9 +16,27 @@ from imsim.repository import (
     FileSessionRepository,
     InvalidSessionIdError,
     SessionConflictError,
+    SessionRepository,
     create_session_repository,
 )
 from imsim.services.training import build_level_state
+
+
+def test_session_repository_requires_storage_methods():
+    class PartialRepository(SessionRepository):
+        def get_or_create(self, session_id):
+            raise NotImplementedError
+
+    with pytest.raises(TypeError, match="pause_all"):
+        PartialRepository()
+
+
+def test_repositories_share_the_session_repository_base(test_config):
+    repo = create_session_repository(test_config)
+
+    assert isinstance(repo, FileSessionRepository)
+    assert isinstance(repo, SessionRepository)
+    assert issubclass(DatabaseSessionRepository, SessionRepository)
 
 
 def test_repository_persists_state(test_config):
