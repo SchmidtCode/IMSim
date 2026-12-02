@@ -1,0 +1,119 @@
+from __future__ import annotations
+
+from threading import Thread
+
+import pytest
+from werkzeug.serving import make_server
+
+# What a lesson needs on the first phone-landscape screen, and what waits below it.
+FIRST_SCREEN = (
+    "#experience-title",
+    ".hero-formula",
+    "#day-display",
+    "#lesson-compact-summary",
+    ".lesson-landscape-numbers",
+    "#start-button",
+    "#experience-reference-button",
+    "#return-to-menu-button",
+)
+BELOW_FOLD = ("#reset-button", "#theme-toggle", "#sim-speed-slider", "#inventory-panel")
+
+
+@pytest.fixture
+def phone_page(request, dash_app, monkeypatch):
+    if not request.config.getoption("--run-browser"):
+        pytest.skip("Pass --run-browser after installing Playwright Chromium.")
+
+    from playwright.sync_api import sync_playwright
+
+    monkeypatch.setenv("IMSIM_CHEAT_UNLOCK_PASSWORD", "")
+    server = make_server("127.0.0.1", 0, dash_app.server, threaded=True)
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True)
+
+            def open_lesson(level: int, width: int, height: int):
+                from playwright.sync_api import expect
+
+                page = browser.new_page(viewport={"width": width, "height": height})
+                page.goto(url, wait_until="networkidle")
+                page.locator("#academy-cheat-code-button").click()
+                expect(page.locator("#academy-simulator-button")).to_be_enabled()
+                page.locator(f"#academy-level-{level}-button").click()
+                page.locator("#lesson-intro-dismiss-button").click()
+                page.locator(".lesson-landscape-numbers").wait_for(state="attached")
+                page.wait_for_timeout(300)
+                return page
+
+            try:
+                yield open_lesson
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def _box(page, selector: str) -> dict:
+    return page.locator(selector).first.evaluate(
+        """el => {
+            const r = el.getBoundingClientRect();
+            const shown = getComputedStyle(el).display !== 'none' && r.width > 0 && r.height > 0;
+            return {top: r.top, bottom: r.bottom, left: r.left, right: r.right, shown};
+        }"""
+    )
+
+
+def _assert_on_first_screen(page, selector: str, width: int, height: int) -> None:
+    box = _box(page, selector)
+    assert box["shown"], selector
+    assert box["top"] >= 0 and box["bottom"] <= height + 0.5, (selector, box)
+    assert box["left"] >= 0 and box["right"] <= width + 0.5, (selector, box)
+
+
+@pytest.mark.parametrize(("width", "height"), [(844, 390), (667, 375), (932, 430)])
+@pytest.mark.parametrize(("level", "lead"), [(2, "#graph-panel"), (13, "#graph-panel")])
+def test_landscape_lesson_fits_essentials_on_first_screen(phone_page, level, lead, width, height):
+    page = phone_page(level, width, height)
+
+    for selector in (*FIRST_SCREEN, lead, "#guided-po-wrap"):
+        _assert_on_first_screen(page, selector, width, height)
+
+    start, order = _box(page, "#start-button"), _box(page, "#po-button")
+    assert start["right"] <= order["left"], "Start and the order action overlap"
+
+    headers = page.locator(".lesson-landscape-numbers th").all_inner_texts()
+    assert "PNA" in headers and "OP" in headers
+
+    for selector in BELOW_FOLD:
+        assert _box(page, selector)["top"] >= height, selector
+
+    assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def test_landscape_lesson_without_chart_leads_with_numbers(phone_page):
+    page = phone_page(4, 844, 390)
+
+    for selector in (*FIRST_SCREEN, "#service-panel"):
+        _assert_on_first_screen(page, selector, 844, 390)
+    _assert_on_first_screen(page, ".hero-summary", 844, 390)
+
+
+def test_landscape_hidden_controls_stay_reachable(phone_page):
+    page = phone_page(2, 844, 390)
+
+    for selector in BELOW_FOLD:
+        locator = page.locator(selector).first
+        locator.scroll_into_view_if_needed()
+        assert locator.is_visible(), selector
+
+
+def test_portrait_keeps_the_stacked_lesson(phone_page):
+    page = phone_page(2, 390, 844)
+
+    assert page.locator(".lesson-landscape-numbers").is_hidden()
+    assert page.locator("#inventory-table-grid").is_visible()

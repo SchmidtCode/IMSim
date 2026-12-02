@@ -511,7 +511,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         elif level is not None:
             experience_title = level.title
             experience_copy = [
-                level.summary,
+                html.Span(level.summary, className="hero-summary"),
                 html.Span(level.formula, className="lesson-compact-chip hero-formula"),
             ]
         else:

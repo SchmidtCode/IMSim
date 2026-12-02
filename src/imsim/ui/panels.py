@@ -12,6 +12,7 @@ from ..services.training import (
     active_level,
     lesson_days_remaining,
     uses_simulator_layout,
+    visible_columns,
 )
 
 
@@ -190,7 +191,53 @@ def _lesson_position_snapshot_block(state: SimulationState) -> html.Div:
     )
 
 
+def _compact_number(text: str) -> str:
+    if text.endswith(".0%"):
+        return text[:-3] + "%"
+    if text.endswith(".0"):
+        return text[:-2]
+    return text
+
+
+def _lesson_numbers_block(state: SimulationState) -> html.Div:
+    """The lesson's inventory columns as a plain table, shown in the phone landscape layout."""
+    columns = visible_columns(state)
+    return html.Div(
+        html.Table(
+            [
+                html.Thead(
+                    html.Tr([html.Th(_LESSON_ITEM_SNAPSHOT_LABELS[column]) for column in columns])
+                ),
+                html.Tbody(
+                    [
+                        html.Tr(
+                            [
+                                html.Td(
+                                    _compact_number(
+                                        _lesson_item_snapshot_value(column, index, item)
+                                    )
+                                )
+                                for column in columns
+                            ]
+                        )
+                        for index, item in enumerate(state.items, start=1)
+                    ]
+                ),
+            ],
+            className="lesson-numbers-table",
+        ),
+        className="lesson-landscape-numbers",
+    )
+
+
 def service_card_children(state: SimulationState, snapshot_open: bool = False) -> list:
+    children = _service_card_sections(state, snapshot_open)
+    if active_level(state) is not None and state.items:
+        return [*children, _lesson_numbers_block(state)]
+    return children
+
+
+def _service_card_sections(state: SimulationState, snapshot_open: bool) -> list:
     level = active_level(state)
     today = state.service_today
     totals = state.service_totals

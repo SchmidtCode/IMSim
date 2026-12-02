@@ -70,8 +70,13 @@ def hero_row(
     actions_lg: int = 4,
 ) -> dbc.Row:
     left_children = [
-        html.Div(kicker, className="hero-kicker", **optional_id(kicker_id)),
-        html.H1(title, className="hero-title", **optional_id(title_id)),
+        html.Div(
+            [
+                html.Div(kicker, className="hero-kicker", **optional_id(kicker_id)),
+                html.H1(title, className="hero-title", **optional_id(title_id)),
+            ],
+            className="hero-heading",
+        ),
         html.P(copy, className="hero-copy", **optional_id(copy_id)),
         *(extra_left or []),
     ]

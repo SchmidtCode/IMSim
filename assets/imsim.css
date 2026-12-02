@@ -87,6 +87,18 @@
   --imsim-upload-bg: rgba(22, 114, 100, 0.045);
   --imsim-table-stripe: rgba(22, 114, 100, 0.035);
   --imsim-table-hover: rgba(49, 95, 143, 0.055);
+  /* Phone landscape lesson: one fitted screen, the rest below it */
+  --imsim-landscape-pad: 0.5rem;
+  --imsim-landscape-gap: 0.5rem;
+  --imsim-landscape-head: 2.25rem;
+  --imsim-landscape-formula: 1.5rem;
+  --imsim-landscape-side: clamp(18rem, 40vw, 22rem);
+  --imsim-landscape-control: 2.5rem;
+  --imsim-landscape-link-width: 8rem;
+  --imsim-landscape-chart-height: calc(
+    100dvh - 2 * var(--imsim-landscape-pad) - var(--imsim-landscape-head) -
+      var(--imsim-landscape-formula) - 2 * var(--imsim-landscape-gap)
+  );
 }
 
 /* Base shell */
@@ -4417,5 +4429,630 @@ body {
 
   #dashboard-shell.lesson-dashboard.simulator-layout #inventory-graph {
     min-height: 26rem;
+  }
+}
+
+.lesson-landscape-numbers {
+  display: none;
+}
+
+/* Phone landscape lessons.
+   The first screen fits the viewport and holds only what teaches the lesson:
+   title, formula, chart, day and objectives, the inventory numbers, Start and
+   the lesson's order action. Everything else stays in the page below it. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .imsim-shell:has(> #dashboard-shell.lesson-dashboard) {
+    padding-top: var(--imsim-landscape-pad) !important;
+    padding-bottom: 1.5rem !important;
+    padding-left: max(1rem, env(safe-area-inset-left)) !important;
+    padding-right: max(1rem, env(safe-area-inset-right)) !important;
+  }
+
+  .imsim-shell:has(> #dashboard-shell.lesson-dashboard) :is(#gh-footer, .footer-restore) {
+    display: none !important;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--imsim-landscape-side);
+    grid-template-rows:
+      var(--imsim-landscape-head)
+      var(--imsim-landscape-formula)
+      auto
+      minmax(0, 1fr)
+      auto
+      auto
+      auto;
+    grid-template-areas:
+      "head tools"
+      "formula status"
+      "chart status"
+      "chart data"
+      "chart run"
+      "summary speed"
+      "summary lesson-tools";
+    gap: var(--imsim-landscape-gap) 0.75rem;
+    align-items: start;
+  }
+
+  /* Flatten the desktop wrappers so each piece can take its own slot. */
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(
+      .experience-banner-card,
+      .experience-banner-card > .card-body,
+      .experience-banner-card .row,
+      .experience-banner-card .row > [class*="col"],
+      #experience-copy,
+      .hero-actions,
+      .workspace-tools,
+      .dashboard-main-layout,
+      .dashboard-rail-column,
+      .dashboard-main-column,
+      .dashboard-insights-row,
+      .dashboard-detail-row,
+      #actions-panel > .card,
+      #actions-panel > .card > .card-body,
+      #actions-panel > .card > .card-body > div,
+      #session-panel > .card,
+      #session-panel > .card > .card-body,
+      .session-metrics-grid
+    ) {
+    display: contents !important;
+  }
+
+  /* These carry inline display styles from callbacks, so a hidden one stays hidden. */
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#actions-panel, #session-panel, #lesson-return-wrap) {
+    display: contents;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .dashboard-panel {
+    width: auto;
+    max-width: none;
+    margin: 0 !important;
+    padding: 0;
+  }
+
+  /* Title bar */
+  #app-theme #dashboard-shell.lesson-dashboard .hero-heading {
+    grid-area: head;
+    align-self: center;
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .hero-kicker {
+    flex: 0 0 auto;
+    margin: 0;
+    color: var(--imsim-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .hero-title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#experience-reference-button, #return-to-menu-button, #start-button, #reset-button, #theme-toggle) {
+    max-width: none !important;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#experience-reference-button, #return-to-menu-button) {
+    grid-area: tools;
+    align-self: center;
+    min-height: var(--imsim-landscape-head);
+    margin: 0;
+    padding: 0 0.25rem;
+    border: 0;
+    border-radius: var(--imsim-radius-md);
+    background: transparent;
+    box-shadow: none;
+    color: var(--imsim-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    transition: color 120ms ease-out;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#experience-reference-button, #return-to-menu-button):hover {
+    color: var(--imsim-ink);
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #return-to-menu-button {
+    justify-self: end;
+    justify-content: flex-end;
+    width: var(--imsim-landscape-link-width) !important;
+    text-align: end;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #experience-reference-button {
+    justify-self: end;
+    width: auto !important;
+    margin-right: calc(var(--imsim-landscape-link-width) + 0.5rem);
+  }
+
+  /* The formula is the lesson in one line. Long ones scroll sideways. */
+  #app-theme #dashboard-shell.lesson-dashboard .hero-formula {
+    grid-area: formula;
+    align-self: stretch;
+    display: block;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 0 0.5rem;
+    overflow-x: auto;
+    border: 0;
+    border-left: var(--imsim-border-accent) solid var(--imsim-teal);
+    border-radius: 0;
+    background: none;
+    color: var(--imsim-ink);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--imsim-landscape-formula);
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .hero-formula::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Chart */
+  #app-theme #dashboard-shell.lesson-dashboard #graph-panel {
+    grid-area: chart;
+    align-self: stretch;
+    height: calc(100vh - 6rem);
+    height: var(--imsim-landscape-chart-height);
+    min-height: 0;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #graph-panel > .card {
+    height: 100%;
+    border-radius: var(--imsim-radius-2xl);
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #graph-panel > .card > .card-body {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 0.25rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #graph-panel-title {
+    display: none;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #inventory-graph {
+    flex: 1 1 auto;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard
+    #inventory-graph
+    :is(.modebar-container, [class^="g-x"][class$="title"], [class^="g-y"][class$="title"]) {
+    display: none !important;
+  }
+
+  /* Day, status and objectives */
+  #app-theme #dashboard-shell.lesson-dashboard .session-primary-block,
+  #app-theme #dashboard-shell.lesson-dashboard .session-speed-block {
+    display: grid;
+    min-width: 0;
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--imsim-line);
+    border-radius: var(--imsim-radius-2xl);
+    background: var(--imsim-surface);
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .session-primary-block {
+    grid-area: status;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.25rem 0.5rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #day-display {
+    grid-area: 1 / 1;
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.25;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #sim-status {
+    grid-area: 1 / 2;
+    color: var(--imsim-muted);
+    font-size: 0.75rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #lesson-compact-summary {
+    grid-area: 2 / 1 / 3 / 3;
+    display: block;
+    margin: 0 !important;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #lesson-compact-summary > .panel-title,
+  #app-theme
+    #dashboard-shell.lesson-dashboard
+    .lesson-compact-inline
+    > .lesson-compact-pill:first-child {
+    display: none;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-compact-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-compact-inline .lesson-compact-pill {
+    min-height: 0;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  /* The lesson's numbers fill what the chart leaves on the right. The snapshot
+     details follow them inside the same panel. */
+  #app-theme #dashboard-shell.lesson-dashboard #service-panel {
+    grid-area: data;
+    align-self: stretch;
+    min-height: 0;
+    contain: size;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #service-panel > .card {
+    height: 100%;
+    border-radius: var(--imsim-radius-2xl);
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #service-panel > .card > .card-body {
+    height: 100%;
+    padding: 0.5rem;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #service-panel-title {
+    display: none;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #service-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-landscape-numbers {
+    display: block;
+    order: -1;
+    overflow-x: auto;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard.lesson-level-1 #service-card .lesson-snapshot-stack {
+    display: none;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table {
+    width: 100%;
+    border-collapse: collapse;
+    color: var(--imsim-ink);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.3;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table :is(th, td) {
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--imsim-line);
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table th {
+    color: var(--imsim-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    vertical-align: bottom;
+    white-space: normal;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table :is(th, td):first-child {
+    padding-left: 0.25rem;
+    text-align: start;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #service-card .lesson-disclosure-summary {
+    gap: 0.5rem;
+    min-height: 2.25rem;
+    font-size: 0.8125rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #service-card .lesson-disclosure-hint {
+    font-size: 0.75rem;
+  }
+
+  /* Lessons without a chart: the lesson numbers take the chart's place and the
+     summary moves up beside them. */
+  #app-theme #dashboard-shell.lesson-dashboard:has(#graph-panel[style*="none"]) #service-panel {
+    grid-area: chart;
+    height: calc(100vh - 6rem);
+    height: var(--imsim-landscape-chart-height);
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard:has(#graph-panel[style*="none"])
+    #service-panel
+    > .card
+    > .card-body {
+    padding: 0.5rem 0.75rem;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard:has(#graph-panel[style*="none"])
+    .lesson-numbers-table {
+    font-size: 0.875rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard:has(#graph-panel[style*="none"]) .hero-summary {
+    grid-area: data;
+    padding: 0.25rem 0.25rem 0;
+  }
+
+  /* Run row: Start beside the lesson's order action. */
+  #app-theme #dashboard-shell.lesson-dashboard #start-button {
+    grid-area: run;
+    justify-self: start;
+    width: calc(40% - 0.25rem) !important;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #guided-po-wrap {
+    grid-area: run;
+    justify-self: end;
+    width: calc(60% - 0.25rem);
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard:is(
+      :has(#guided-po-wrap[style*="none"]),
+      :has(#actions-panel[style*="none"])
+    )
+    #start-button {
+    width: 100% !important;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard
+    :is(#start-button, #po-button, #next-lesson-button) {
+    min-height: var(--imsim-landscape-control);
+    margin: 0 !important;
+    padding: 0 0.5rem;
+    border-radius: var(--imsim-radius-lg);
+    font-size: 0.8125rem;
+    line-height: 1.15;
+    text-wrap: balance;
+    white-space: normal;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #po-button {
+    width: 100%;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #next-lesson-button:not([hidden]) {
+    grid-area: run;
+    display: block;
+    width: 100%;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard:has(#next-lesson-button:not([hidden]))
+    :is(#start-button, #guided-po-wrap) {
+    visibility: hidden;
+  }
+
+  /* Below the first screen */
+  #app-theme #dashboard-shell.lesson-dashboard .hero-summary {
+    grid-area: summary;
+    display: block;
+    max-width: 60ch;
+    padding-top: 0.5rem;
+    color: var(--imsim-muted);
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .session-speed-block {
+    grid-area: speed;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .session-speed-block > .panel-title {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #sim-speed-readout {
+    min-height: 2rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard :is(#reset-button, #theme-toggle) {
+    grid-area: lesson-tools;
+    width: auto !important;
+    min-height: 2.25rem;
+    margin: 0;
+    padding: 0 0.75rem;
+    border: 1px solid var(--imsim-line);
+    border-radius: var(--imsim-radius-lg);
+    background: var(--imsim-surface);
+    box-shadow: none;
+    color: var(--imsim-ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #reset-button {
+    justify-self: start;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #theme-toggle {
+    justify-self: end;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #actions-panel .panel-title {
+    display: none;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard
+    :is(
+      #kpi-strip,
+      #inventory-panel,
+      #costs-panel,
+      #sales-panel,
+      #exceptions-panel,
+      #policy-panel,
+      #asq-apply-feedback,
+      #custom-order-wrap,
+      #po-overview-wrap,
+      #add-item-wrap,
+      #review-cycle-override-wrap
+    ) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard
+    :is(#custom-order-wrap, #po-overview-wrap, #add-item-wrap, #review-cycle-override-wrap) {
+    justify-self: end;
+    width: var(--imsim-landscape-side);
+    margin: 0 !important;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard
+    :is(#custom-order-wrap, #po-overview-wrap, #add-item-wrap)
+    .imsim-button {
+    min-height: 2.25rem;
+    margin: 0 !important;
+    font-size: 0.8125rem;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #kpi-strip {
+    order: 1;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #inventory-panel {
+    order: 2;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #costs-panel {
+    order: 3;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #sales-panel {
+    order: 4;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #exceptions-panel {
+    order: 5;
+  }
+
+  #app-theme
+    #dashboard-shell.lesson-dashboard
+    :is(#custom-order-wrap, #po-overview-wrap, #add-item-wrap, #review-cycle-override-wrap) {
+    order: 6;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #policy-panel {
+    order: 7;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #asq-apply-feedback {
+    order: 8;
+  }
+
+  /* Lesson intro: tutorial and objectives side by side, the close button in reach. */
+  .lesson-intro-dialog.modal-dialog {
+    max-width: calc(100vw - 2rem);
+    min-height: calc(100% - 1rem);
+    height: calc(100% - 1rem);
+    margin: 0.5rem auto;
+  }
+
+  .lesson-intro-content {
+    max-height: 100%;
+  }
+
+  .lesson-intro-header {
+    padding: 0.75rem 1rem 0.5rem;
+  }
+
+  .lesson-intro-header .hero-kicker {
+    font-size: 0.75rem;
+  }
+
+  .lesson-intro-title {
+    font-size: 1.375rem;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+  }
+
+  .lesson-intro-copy {
+    max-width: none;
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+  }
+
+  .lesson-intro-body {
+    padding: 0 1rem 0.75rem;
+  }
+
+  .lesson-intro-grid {
+    --bs-gutter-x: 0.75rem;
+    --bs-gutter-y: 0.75rem;
+  }
+
+  .lesson-intro-grid > .col-lg-8 {
+    flex: 0 0 auto;
+    width: 60%;
+  }
+
+  .lesson-intro-grid > .col-lg-4 {
+    flex: 0 0 auto;
+    width: 40%;
+  }
+
+  .lesson-intro-grid .lesson-detail-card .card-body {
+    padding: 0.75rem;
   }
 }
