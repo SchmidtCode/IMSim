@@ -1,10 +1,29 @@
 from __future__ import annotations
 
+import json
 import re
 from threading import Thread
 
 import pytest
 from werkzeug.serving import make_server
+
+
+def _measure_all(page, selector: str, measure: str):
+    """Run ``measure(elements)`` on the nodes currently matching ``selector``.
+
+    ``Locator.evaluate_all`` resolves the selector and runs the function in two
+    separate protocol calls. Dash can replace those nodes in between (callbacks
+    re-render the academy cards and lesson panels after load), which hands the
+    function detached nodes whose ``parentElement`` is null. Querying inside the
+    same function keeps the query and measurement in one browser turn, and
+    waiting for a match avoids measuring before Dash has rendered anything.
+    """
+    return page.wait_for_function(
+        f"""() => {{
+            const elements = [...document.querySelectorAll({json.dumps(selector)})];
+            return elements.length > 0 && {{value: ({measure})(elements)}};
+        }}"""
+    ).json_value()["value"]
 
 
 @pytest.fixture
@@ -215,12 +234,14 @@ def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_p
         expect(page.locator("#dashboard-shell")).to_have_class(
             re.compile(rf"\blesson-level-{level}\b")
         )
-        cards = page.locator(".dashboard-panel > .card").evaluate_all(
+        cards = _measure_all(
+            page,
+            ".dashboard-panel > .card",
             """elements => Object.fromEntries(elements
                 .filter(e => e.getBoundingClientRect().height > 0)
                 .map(e => { const r = e.getBoundingClientRect();
                     return [e.parentElement.id,
-                        {x: r.x, y: r.y, width: r.width, bottom: r.bottom}]; }))"""
+                        {x: r.x, y: r.y, width: r.width, bottom: r.bottom}]; }))""",
         )
         context = (level, width, cards)
         main_width = page.locator(".dashboard-main-column").bounding_box()["width"]
@@ -257,9 +278,11 @@ def test_expanded_lesson_snapshot_headers_fit(browser_page, width):
     page.locator("#lesson-intro-dismiss-button").click()
     page.locator("#lesson-snapshot-disclosure summary").click()
     expect(page.locator("#lesson-snapshot-disclosure")).to_have_attribute("open", "")
-    overflowing = page.locator("#service-panel th").evaluate_all(
+    overflowing = _measure_all(
+        page,
+        "#service-panel th",
         """headers => headers.filter(h => h.scrollWidth > h.clientWidth + 1)
-            .map(h => h.textContent)"""
+            .map(h => h.textContent)""",
     )
     assert overflowing == []
     assert errors == []
@@ -313,16 +336,16 @@ def test_academy_cards_and_actions_fit_their_containers(browser_page, width):
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(url, wait_until="networkidle")
-    overflowing = page.locator(
+    overflowing = _measure_all(
+        page,
         "#academy-menu-shell .metric-card, "
         "#academy-menu-shell .academy-card .imsim-button, "
-        "#academy-menu-shell .academy-card-formula"
-    ).evaluate_all(
+        "#academy-menu-shell .academy-card-formula",
         """elements => elements.filter(e => {
             const bounds = e.getBoundingClientRect();
             const parent = e.parentElement.getBoundingClientRect();
             return bounds.right > parent.right + 1 || bounds.left < parent.left - 1;
-        }).map(e => e.textContent)"""
+        }).map(e => e.textContent)""",
     )
     assert overflowing == []
     assert errors == []
@@ -342,7 +365,9 @@ def test_lesson_intro_formulas_fit_the_tutorial_card(browser_page, width):
         expect(modal, f"Lesson {level} at {width}px").to_be_visible()
         formulas = modal.locator(".lesson-formula-chip")
         expect(formulas.first).to_be_visible()
-        overflowing = formulas.evaluate_all(
+        overflowing = _measure_all(
+            page,
+            "#lesson-intro-modal .lesson-formula-chip",
             """elements => elements.filter(e => {
                 const bounds = e.getBoundingClientRect();
                 const parent = e.parentElement.getBoundingClientRect();
@@ -350,7 +375,7 @@ def test_lesson_intro_formulas_fit_the_tutorial_card(browser_page, width):
                 return bounds.right > parent.right - parseFloat(style.paddingRight) + 1
                     || bounds.left < parent.left + parseFloat(style.paddingLeft) - 1
                     || e.scrollWidth > e.clientWidth + 1;
-            }).map(e => ({text: e.textContent, width: e.getBoundingClientRect().width}))"""
+            }).map(e => ({text: e.textContent, width: e.getBoundingClientRect().width}))""",
         )
         assert overflowing == [], (level, width, overflowing)
         page.locator("#lesson-intro-dismiss-button").click()
