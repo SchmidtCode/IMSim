@@ -24,6 +24,7 @@ from ..services.training import (
     visible_columns,
     visible_panels,
 )
+from ..ui.academy_components import display_formula
 from ..ui.components import (
     academy_level_card_children,
     academy_progress_children,
@@ -505,35 +506,35 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         )
         if is_simulator:
             experience_title = "Simulator"
-            experience_copy = (
-                "Free play, imports, and the sandbox reward controls are now available."
-            )
+            experience_copy = "Run any item set with your own policy, lead times and imports."
         elif level is not None:
             experience_title = level.title
             experience_copy = [
                 level.summary,
-                html.Span(level.formula, className="lesson-compact-chip hero-formula"),
+                html.Span(
+                    display_formula(level.formula), className="lesson-compact-chip hero-formula"
+                ),
             ]
         else:
             experience_title = "Lesson control deck"
             experience_copy = "Use the academy menu to start a lesson."
-        reset_label = "Reset Sandbox" if is_simulator else "Restart Lesson"
+        reset_label = "Reset sandbox" if is_simulator else "Restart lesson"
         lesson_terminal = ctx.lesson_terminal(state)
         po_label = (
-            "Place Suggested Order"
+            "Place suggested order"
             if (is_simulator or (level is not None and level.index >= 13))
-            else "Place Guided Reorder"
+            else "Place guided reorder"
         )
         graph_title = (
-            "On-Hand Lesson Trend"
+            "On-hand trend"
             if level is not None and level.index == 1
             else (
-                "Fill-Rate Service View"
+                "Fill-rate service view"
                 if level is not None and level.index == 3
-                else ("Inventory Signal Map")
+                else "Inventory signal map"
             )
         )
-        service_panel_title = "Lesson Snapshot" if level is not None else "Service"
+        service_panel_title = "Lesson snapshot" if level is not None else "Service"
         start_label, start_class = ctx.start_button_state(
             state,
             running=state.is_initialized,
@@ -543,9 +544,9 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             ),
         )
         sandbox_copy = (
-            "Sandbox reward: auto purchase orders are unlocked here, but they still default to off."
+            "Auto purchase orders place suggested orders for you each day. They start off."
             if state.training.auto_po_reward_unlocked
-            else "Auto purchase orders are locked until certification is complete."
+            else "Auto purchase orders unlock after certification."
         )
         dashboard_class = dashboard_shell_class_name(state)
         status = (
@@ -621,7 +622,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             f"Next: Lesson {level.index + 1} {levels[level.index].title}"
             if level and level.index < len(levels)
             else "Next lesson",
-            "Open Simulator" if state.training.simulator_unlocked else "Locked",
+            "Open simulator" if state.training.simulator_unlocked else "Locked",
             sandbox_copy,
             interval_disabled,
             _dashboard_layout_revision_update(state, dashboard_layout_revision, ctx),

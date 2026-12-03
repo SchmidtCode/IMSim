@@ -65,6 +65,24 @@ def _format_pct(value: float | None) -> str:
     return "—" if value is None else f"{value:.1f}%"
 
 
+def _format_units(value: float) -> str:
+    return f"{value:,.0f}"
+
+
+def _metric_list(rows: list[tuple[str, str]], *, total_label: str | None = None) -> html.Dl:
+    """Label/value rows with right-aligned tabular figures."""
+    return html.Dl(
+        [
+            html.Div(
+                [html.Dt(label), html.Dd(value)],
+                className="metric-row is-total" if label == total_label else "metric-row",
+            )
+            for label, value in rows
+        ],
+        className="metric-list",
+    )
+
+
 def _lesson_item_snapshot_columns(level_index: int) -> tuple[str, ...]:
     return {
         1: ("item", "on_hand", "daily_usage", "backorder"),
@@ -91,13 +109,13 @@ def _lesson_item_snapshot_columns(level_index: int) -> tuple[str, ...]:
 
 _LESSON_ITEM_SNAPSHOT_LABELS = {
     "item": "Item",
-    "on_hand": "On Hand",
-    "daily_usage": "Daily Usage",
+    "on_hand": "On hand",
+    "daily_usage": "Daily usage",
     "usage_rate": "Usage",
-    "lead_time": "Lead Time",
+    "lead_time": "Lead time",
     "hits_per_month": "Hits",
     "item_cost": "Cost",
-    "on_order": "On Order",
+    "on_order": "On order",
     "backorder": "Backorder",
     "pna": "PNA",
     "op": "OP",
@@ -171,7 +189,7 @@ def _lesson_position_snapshot_block(state: SimulationState) -> html.Div:
         )
         return _lesson_snapshot_table(
             "Position",
-            ("Available", "On Order", "Backorder", "At/Below OP"),
+            ("Available", "On order", "Backorder", "At or below OP"),
             rows,
         )
     at_or_below_op = sum(1 for item in state.items if item.pna <= item.op)
@@ -185,7 +203,7 @@ def _lesson_position_snapshot_block(state: SimulationState) -> html.Div:
     )
     return _lesson_snapshot_table(
         "Position",
-        ("PNA", "On Order", "Backorder", "At/Below OP"),
+        ("PNA", "On order", "Backorder", "At or below OP"),
         rows,
     )
 
@@ -213,7 +231,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                 [
                     _lesson_snapshot_table(
                         "Service",
-                        ("On Hand", "Daily Usage", "Backorder", "Status"),
+                        ("On hand", "Daily usage", "Backorder", "Status"),
                         (
                             (
                                 f"{item.on_hand:.1f} units",
@@ -225,13 +243,13 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                     ),
                     _lesson_snapshot_table(
                         "Inventory",
-                        ("Item", "On Hand", "Daily Usage", "Backorder"),
+                        ("Item", "On hand", "Daily usage", "Backorder"),
                         (
                             (
                                 "1",
-                                f"{item.on_hand:.0f}",
-                                f"{item.daily_ur:.0f}",
-                                f"{item.backorder:.0f}",
+                                f"{item.on_hand:.1f}",
+                                f"{item.daily_ur:.1f}",
+                                f"{item.backorder:.1f}",
                             ),
                         ),
                     ),
@@ -246,8 +264,8 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
         snapshot_body = html.Div(
             [
                 _lesson_snapshot_table(
-                    "PNA Position",
-                    ("On Hand", "On Order", "Backorder", "PNA", "OP"),
+                    "PNA position",
+                    ("On hand", "On order", "Backorder", "PNA", "OP"),
                     (
                         (
                             f"{item.on_hand:.1f}",
@@ -259,8 +277,8 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                     ),
                 ),
                 _lesson_snapshot_table(
-                    "Goal Check",
-                    ("Close PNA >= OP", "Below-OP Reorders", "Days Left"),
+                    "Goal check",
+                    ("Close PNA ≥ OP", "Below-OP reorders", "Days left"),
                     (
                         (
                             f"{pna_at_or_above_op}/{len(state.items)}",
@@ -286,7 +304,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                     [
                         _lesson_snapshot_table(
                             "Service",
-                            ("Orders", "Stockouts", "Today Fill", "Total Fill", "Zero Available"),
+                            ("Orders", "Stockouts", "Fill today", "Fill total", "Zero available"),
                             (
                                 (
                                     str(today.orders),
@@ -316,7 +334,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
         top_blocks = [
             _lesson_snapshot_table(
                 "Service",
-                ("Orders", "Stockouts", "Today Fill", "Total Fill", "Zero Available"),
+                ("Orders", "Stockouts", "Fill today", "Fill total", "Zero available"),
                 (
                     (
                         str(today.orders),
@@ -344,27 +362,18 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
         ]
 
     return [
-        dbc.ListGroup(
+        _metric_list(
             [
-                dbc.ListGroupItem(
-                    f"Today: Orders {today.orders} • Stockouts {today.orders_stockout} • "
-                    f"Zero available hits "
-                    f"{today.zero_on_hand_hits}"
-                ),
-                dbc.ListGroupItem(
-                    f"Fill Rate (cumulative): {_format_pct(fill_total)}  •  "
-                    f"Today: {_format_pct(fill_today)}"
-                ),
-                dbc.ListGroupItem(
-                    dbc.Badge(
-                        f"Available {int(ats)} • On-order {int(on_order)} • Backorder "
-                        f"{int(backorder)}",
-                        color="secondary",
-                        pill=True,
-                    )
-                ),
+                ("Fill rate, cumulative", _format_pct(fill_total)),
+                ("Fill rate, today", _format_pct(fill_today)),
+                ("Orders today", f"{today.orders:,}"),
+                ("Stockouts today", f"{today.orders_stockout:,}"),
+                ("Zero-available hits today", f"{today.zero_on_hand_hits:,}"),
+                ("Available units", _format_units(ats)),
+                ("On order units", _format_units(on_order)),
+                ("Backorder units", _format_units(backorder)),
             ],
-            flush=True,
+            total_label="Fill rate, cumulative",
         )
     ]
 
@@ -373,22 +382,16 @@ def costs_card_children(state: SimulationState) -> list:
     costs = state.costs
     total = costs.ordering + costs.holding + costs.stockout + costs.expedite
     return [
-        dbc.ListGroup(
+        _metric_list(
             [
-                dbc.ListGroupItem(f"Inventory Overhead: {format_money(total)}"),
-                dbc.ListGroupItem(
-                    " • ".join(
-                        [
-                            f"Ordering {format_money(costs.ordering)}",
-                            f"Holding {format_money(costs.holding)}",
-                            f"Stockout {format_money(costs.stockout)}",
-                            f"Expedite {format_money(costs.expedite)}",
-                        ]
-                    )
-                ),
-                dbc.ListGroupItem(f"Receipts Booked: {format_money(costs.purchases)}"),
+                ("Inventory overhead", format_money(total)),
+                ("Ordering", format_money(costs.ordering)),
+                ("Holding", format_money(costs.holding)),
+                ("Stockout", format_money(costs.stockout)),
+                ("Expedite", format_money(costs.expedite)),
+                ("Receipts booked", format_money(costs.purchases)),
             ],
-            flush=True,
+            total_label="Inventory overhead",
         )
     ]
 
@@ -405,18 +408,16 @@ def sales_card_children(state: SimulationState) -> list:
         return "—" if value is None else f"{value:.1f}%"
 
     return [
-        dbc.ListGroup(
+        _metric_list(
             [
-                dbc.ListGroupItem(f"Sales: {format_money(sales.revenue)}"),
-                dbc.ListGroupItem(
-                    f"COGS {format_money(sales.cogs)} • "
-                    f"GM$ {format_money(gross)} • GM% {fmt(gross_pct)}"
-                ),
-                dbc.ListGroupItem(
-                    f"After overhead {format_money(after_overhead)} • {fmt(after_pct)}"
-                ),
+                ("Sales", format_money(sales.revenue)),
+                ("COGS", format_money(sales.cogs)),
+                ("Gross margin", format_money(gross)),
+                ("Gross margin %", fmt(gross_pct)),
+                ("After overhead", format_money(after_overhead)),
+                ("After overhead %", fmt(after_pct)),
             ],
-            flush=True,
+            total_label="After overhead",
         )
     ]
 
@@ -467,19 +468,39 @@ def _fill_rate_target(state: SimulationState) -> float:
 
 
 def _service_gauge(rate: float | None, period: str, empty_label: str, target: float):
+    """Fill rate as a bullet bar: the figure, a bar, and a tick at the target."""
     target_label = f"Target: {target:.0%}"
+    below = rate is not None and rate < target
     return html.Div(
         [
             html.Div(
-                html.Strong("—" if rate is None else f"{rate:.1%}"),
+                [
+                    html.Strong("—" if rate is None else f"{rate:.1%}"),
+                    html.Div(
+                        [
+                            html.Span(className="fill-bar-value"),
+                            html.Span(className="fill-bar-target", title=target_label),
+                        ],
+                        className="fill-bar below-target" if below else "fill-bar",
+                        style={
+                            "--fill-pct": f"{100 * (rate or 0):.2f}%",
+                            "--target-pct": f"{100 * target:.2f}%",
+                        },
+                        role="img",
+                        **{
+                            "aria-label": (
+                                f"Fill rate {rate:.1%} against a {target:.0%} target"
+                                if rate is not None
+                                else f"No fill rate yet, {target:.0%} target"
+                            )
+                        },
+                    ),
+                    html.Div([html.Span("0%"), html.Span("100%")], className="fill-scale"),
+                ],
                 className="fill-gauge",
-                style={
-                    "--fill-angle": f"{180 * (rate or 0)}deg",
-                    "--target-angle": f"{180 * target}deg",
-                },
             ),
             html.Small(
-                target_label if rate is not None else f"{empty_label} · {target_label}",
+                target_label if rate is not None else f"{empty_label}. {target_label}",
                 className="helper-copy",
             ),
         ],
@@ -511,20 +532,20 @@ def build_kpi_strip(state: SimulationState) -> list:
     kpis = (
         ("Day", f"{state.day}", "neutral", "Simulation clock"),
         (
-            "Fill Rate",
+            "Fill rate",
             fmt_pct(fill_rate),
             "good" if (fill_rate or 0) >= 0.95 else "warn",
-            "Cumulative service",
+            "Cumulative, target 95%",
         ),
         (
-            "After-Overhead GM",
+            "After-overhead GM",
             fmt_pct(after_pct),
             "good" if (after_pct or 0) >= 0.15 else "warn",
-            format_money(after_overhead),
+            f"{format_money(after_overhead)} after overhead",
         ),
-        ("Avg Inventory", format_money(avg_inventory), "neutral", "Daily midpoint cost"),
-        ("Turns", fmt_ratio(turns), "neutral", "COGS / avg inventory"),
-        ("GMROI", fmt_ratio(gmroi), "neutral", "Gross margin return"),
+        ("Avg inventory", format_money(avg_inventory), "neutral", "Daily midpoint cost"),
+        ("Turns", fmt_ratio(turns), "neutral", "COGS \u00f7 avg inventory"),
+        ("GMROI", fmt_ratio(gmroi), "neutral", "Gross margin \u00f7 avg inventory"),
     )
     if uses_simulator_layout(state):
         target = _fill_rate_target(state)
@@ -574,26 +595,27 @@ def build_kpi_strip(state: SimulationState) -> list:
 
 def build_exception_center(state: SimulationState):
     if not state.exception_center:
-        return dbc.Alert("No ASQ exceptions recorded.", color="secondary")
+        return html.P(
+            "No ASQ exceptions yet. One appears when an order-point raise is skipped "
+            "for exceeding the max difference.",
+            className="empty-state",
+        )
     cards = []
     for exception in list(reversed(state.exception_center[-6:])):
         cards.append(
             dbc.Card(
                 dbc.CardBody(
                     [
+                        html.Strong(exception.code),
+                        html.Div(exception.message, className="mt-1 mb-2"),
                         html.Div(
                             [
-                                html.Strong(exception.code),
-                                html.Span(f" • Day {exception.day}", className="ms-2 text-muted"),
-                            ]
-                        ),
-                        html.Div(exception.message, className="mt-2"),
-                        html.Small(
-                            (
-                                f"Item {exception.item_index + 1} • "
-                                f"OP {exception.op:.2f} • ASQ {exception.asq:.2f}"
-                            ),
-                            className="text-muted",
+                                html.Span(f"Day {exception.day}"),
+                                html.Span(f"Item {exception.item_index + 1}"),
+                                html.Span(f"OP {exception.op:.2f}"),
+                                html.Span(f"ASQ {exception.asq:.2f}"),
+                            ],
+                            className="exception-meta",
                         ),
                     ]
                 ),

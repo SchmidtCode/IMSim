@@ -156,7 +156,7 @@ def test_planner_grid_has_readable_rows_and_headers(browser_page, width):
     page.locator("#start-button").click()
     expect(page.locator("#day-display")).not_to_have_text(initial_day, timeout=10000)
     page.locator("#start-button").click()
-    expect(page.locator("#start-button")).to_have_text("Resume Simulation")
+    expect(page.locator("#start-button")).to_have_text("Resume simulation")
     expect(page.locator(".fill-rolling")).to_be_visible()
 
     page.locator("#simulator-return-button").click()
@@ -306,7 +306,7 @@ def test_hidden_github_card_can_be_restored_after_reload(browser_page):
 
 
 @pytest.mark.parametrize("width", [590, 768, 800, 990, 1440])
-def test_simulator_service_badge_stays_inside_card(browser_page, width):
+def test_simulator_service_values_stay_inside_card(browser_page, width):
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(url, wait_until="networkidle")
@@ -317,16 +317,16 @@ def test_simulator_service_badge_stays_inside_card(browser_page, width):
     bounds = page.wait_for_function(
         """() => {
             const card = document.querySelector('#service-panel > .card');
-            const badge = card?.querySelector('.badge');
-            if (!badge || !badge.checkVisibility()) return false;
+            const values = [...(card?.querySelectorAll('.metric-row dd') ?? [])];
+            if (!values.length || !values[0].checkVisibility()) return false;
             return {
-                badge: badge.getBoundingClientRect().toJSON(),
                 card: card.getBoundingClientRect().toJSON(),
-                overflow: badge.scrollWidth - badge.clientWidth
+                right: Math.max(...values.map(v => v.getBoundingClientRect().right)),
+                overflow: Math.max(...values.map(v => v.scrollWidth - v.clientWidth))
             };
         }"""
     ).json_value()
-    assert bounds["badge"]["right"] <= bounds["card"]["right"], bounds
+    assert bounds["right"] <= bounds["card"]["right"], bounds
     assert bounds["overflow"] <= 1, bounds
     assert errors == []
 
@@ -488,16 +488,24 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
             re.compile("ag-theme-quartz-dark")
         )
     # Dash can replace the metric headings during a refresh. Measure the current nodes together.
-    heading_sizes = page.wait_for_function(
+    # Labels stay quiet and legible; the figure under each label carries the emphasis.
+    sizes = page.wait_for_function(
         """() => {
-            const headings = document.querySelectorAll('.simulator-metrics .metric-label');
-            if (headings.length !== 5) return false;
-            return Array.from(headings, heading => parseFloat(getComputedStyle(heading).fontSize));
+            const metrics = document.querySelectorAll('.simulator-metrics .metric-card');
+            const labels = document.querySelectorAll('.simulator-metrics .metric-label');
+            if (labels.length !== 5) return false;
+            const size = el => el ? parseFloat(getComputedStyle(el).fontSize) : 0;
+            return {
+                labels: Array.from(labels, size),
+                values: Array.from(metrics, card => size(card.querySelector('.metric-value')))
+                    .filter(Boolean),
+            };
         }""",
         timeout=5000,
     ).json_value()
-    assert min(heading_sizes) >= 18, heading_sizes
-    policy = page.locator("details").filter(has=page.get_by_text("Global Parameters", exact=True))
+    assert min(sizes["labels"]) >= 14, sizes
+    assert sizes["values"] and min(sizes["values"]) > max(sizes["labels"]), sizes
+    policy = page.locator("details").filter(has=page.get_by_text("Global parameters", exact=True))
     assert not policy.evaluate("node => node.open")
     expect(page.locator("#apply-asq-button")).not_to_be_visible()
     policy.locator("summary").click()

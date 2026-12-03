@@ -31,6 +31,35 @@ def _workspace_grid_height(state: SimulationState, *, surface: str) -> str:
     }.get(variant, "26rem")
 
 
+_QTY_FORMAT = {"function": "params.value == null ? '' : d3.format(',.1f')(params.value)"}
+_DAYS_FORMAT = {"function": "params.value == null ? '' : d3.format(',.1f')(params.value)"}
+_COST_FORMAT = {"function": "params.value == null ? '' : d3.format('$,.2f')(params.value)"}
+_PCT_FORMAT = {"function": "params.value == null ? '' : d3.format('.1f')(params.value) + '%'"}
+_INT_FORMAT = {"function": "params.value == null ? '' : d3.format(',d')(params.value)"}
+
+_INVENTORY_FORMATS: dict[str, dict[str, str]] = {
+    "usage_rate": _QTY_FORMAT,
+    "hits_per_month": _QTY_FORMAT,
+    "item_cost": _COST_FORMAT,
+    "lead_time": _DAYS_FORMAT,
+    "op": _QTY_FORMAT,
+    "lp": _QTY_FORMAT,
+    "eoq": _QTY_FORMAT,
+    "oq": _QTY_FORMAT,
+    "pna": _QTY_FORMAT,
+    "on_hand": _QTY_FORMAT,
+    "on_order": _QTY_FORMAT,
+    "backorder": _QTY_FORMAT,
+    "soq": _QTY_FORMAT,
+    "standard_pack": _INT_FORMAT,
+    "safety_allowance": _PCT_FORMAT,
+    "cp": _QTY_FORMAT,
+    "surplus_line": _QTY_FORMAT,
+    "days_to_op": _DAYS_FORMAT,
+    "daily_usage": _QTY_FORMAT,
+}
+
+
 def _grid_theme_class(theme: str) -> str:
     return (
         "ag-theme-quartz-dark imsim-ag-grid" if theme == "dark" else "ag-theme-quartz imsim-ag-grid"
@@ -108,12 +137,12 @@ def build_po_overview_grid(state: SimulationState, theme: str = "light") -> dag.
         rowData=rows,
         columnDefs=[
             {"field": "item", "headerName": "Item", "pinned": "left", "maxWidth": 90},
-            {"field": "receipt_id", "headerName": "PO Line"},
+            {"field": "receipt_id", "headerName": "PO line"},
             {"field": "qty", "headerName": "Qty", "type": "numericColumn"},
             {"field": "eta_day", "headerName": "ETA", "type": "numericColumn"},
-            {"field": "days_left", "headerName": "Days Left", "type": "numericColumn"},
+            {"field": "days_left", "headerName": "Days left", "type": "numericColumn"},
         ],
-        defaultColDef={"sortable": True, "filter": True, "resizable": True},
+        defaultColDef={"sortable": True, "filter": False, "resizable": True},
         className=_grid_theme_class(theme),
         columnSize="sizeToFit",
         dashGridOptions=po_overview_grid_options(),
@@ -166,7 +195,7 @@ def build_custom_order_grid(state: SimulationState, theme: str = "light") -> dag
             },
             {
                 "field": "on_order",
-                "headerName": "On Order",
+                "headerName": "On order",
                 "minWidth": 86,
                 "maxWidth": 104,
                 "type": "numericColumn",
@@ -190,7 +219,7 @@ def build_custom_order_grid(state: SimulationState, theme: str = "light") -> dag
             {"field": "oq", "headerName": "OQ", **compact_numeric_column},
             {
                 "field": "order_qty",
-                "headerName": "Order Qty",
+                "headerName": "Order qty",
                 "type": "numericColumn",
                 "minWidth": 104,
                 "maxWidth": 120,
@@ -258,22 +287,22 @@ def build_inventory_table(state: SimulationState, theme: str = "light"):
         "usage_rate": ("usage_rate", "Usage"),
         "hits_per_month": ("hits_per_month", "Hits"),
         "item_cost": ("item_cost", "Cost"),
-        "lead_time": ("lead_time", "Lead Time"),
+        "lead_time": ("lead_time", "Lead time"),
         "op": ("op", "OP"),
         "lp": ("lp", "LP"),
         "eoq": ("eoq", "EOQ"),
         "oq": ("oq", "OQ"),
         "pna": ("pna", "PNA"),
-        "on_hand": ("on_hand", "On Hand"),
-        "on_order": ("on_order", "On Order"),
+        "on_hand": ("on_hand", "On hand"),
+        "on_order": ("on_order", "On order"),
         "backorder": ("backorder", "Backorder"),
         "soq": ("soq", "SOQ"),
         "standard_pack": ("standard_pack", "Pack"),
-        "safety_allowance": ("safety_allowance", "Safety %"),
+        "safety_allowance": ("safety_allowance", "Safety"),
         "cp": ("cp", "CP"),
         "surplus_line": ("surplus_line", "Surplus threshold"),
         "days_to_op": ("days_to_op", "Days to OP"),
-        "daily_usage": ("daily_usage", "Daily Usage"),
+        "daily_usage": ("daily_usage", "Daily usage"),
     }
     rows = build_inventory_rows(state)
     if not rows:
@@ -282,27 +311,28 @@ def build_inventory_table(state: SimulationState, theme: str = "light"):
         )
     selected_columns = visible_columns(state) or tuple(column_config.keys())
     compact_lesson_items = level is not None
+    # Sized for sentence-case headers without filter icons.
     column_widths = {
-        "item": {"minWidth": 72, "maxWidth": 90},
-        "on_hand": {"minWidth": 120},
-        "on_order": {"minWidth": 124},
-        "backorder": {"minWidth": 128},
-        "pna": {"minWidth": 108},
-        "op": {"minWidth": 96},
-        "lp": {"minWidth": 96},
-        "oq": {"minWidth": 96},
-        "eoq": {"minWidth": 96},
-        "soq": {"minWidth": 96},
-        "usage_rate": {"minWidth": 112},
-        "hits_per_month": {"minWidth": 96},
-        "item_cost": {"minWidth": 96},
-        "lead_time": {"minWidth": 120},
-        "standard_pack": {"minWidth": 112},
-        "safety_allowance": {"minWidth": 118},
-        "cp": {"minWidth": 96},
-        "surplus_line": {"minWidth": 168},
-        "days_to_op": {"minWidth": 132},
-        "daily_usage": {"minWidth": 128},
+        "item": {"minWidth": 64, "maxWidth": 80},
+        "on_hand": {"minWidth": 88},
+        "on_order": {"minWidth": 92},
+        "backorder": {"minWidth": 100},
+        "pna": {"minWidth": 76},
+        "op": {"minWidth": 72},
+        "lp": {"minWidth": 72},
+        "oq": {"minWidth": 72},
+        "eoq": {"minWidth": 72},
+        "soq": {"minWidth": 72},
+        "usage_rate": {"minWidth": 80},
+        "hits_per_month": {"minWidth": 72},
+        "item_cost": {"minWidth": 88},
+        "lead_time": {"minWidth": 92},
+        "standard_pack": {"minWidth": 72},
+        "safety_allowance": {"minWidth": 80},
+        "cp": {"minWidth": 72},
+        "surplus_line": {"minWidth": 136},
+        "days_to_op": {"minWidth": 100},
+        "daily_usage": {"minWidth": 104},
     }
     column_defs = []
     for key in selected_columns:
@@ -314,9 +344,11 @@ def build_inventory_table(state: SimulationState, theme: str = "light"):
             column_def["pinned"] = "left"
         else:
             column_def["type"] = "numericColumn"
+            if key in _INVENTORY_FORMATS:
+                column_def["valueFormatter"] = _INVENTORY_FORMATS[key]
         column_def.update(column_widths.get(key, {}))
         column_defs.append(column_def)
-    default_col_def = {"sortable": True, "filter": True, "resizable": True}
+    default_col_def = {"sortable": True, "filter": False, "resizable": True}
     dash_grid_options = {
         "rowHeight": _GRID_ROW_HEIGHT,
         "headerHeight": _GRID_HEADER_HEIGHT,

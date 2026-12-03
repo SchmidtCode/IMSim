@@ -18,32 +18,39 @@ def _items_frame(items: list[InventoryItem]) -> pd.DataFrame:
 def _figure_theme(theme: str) -> dict[str, str]:
     if theme == "dark":
         return {
-            "plot_bg": "rgba(10, 19, 32, 0.72)",
-            "surface": "#121f31",
-            "text": "#e6eefc",
-            "muted": "#9aabc6",
-            "line": "rgba(214, 228, 255, 0.14)",
-            "guide": "rgba(148, 163, 184, 0.7)",
-            "pna": "#2dd4bf",
-            "proposed": "#d9904a",
-            "ats": "#60a5fa",
-            "zero": "#f87171",
+            "plot_bg": "rgba(0,0,0,0)",
+            "surface": "#1f2226",
+            "text": "#e7e9ec",
+            "muted": "#9ba2aa",
+            "line": "rgba(230, 232, 235, 0.10)",
+            "guide": "rgba(230, 232, 235, 0.45)",
+            "band": "rgba(63, 179, 163, 0.08)",
+            "track": "#34383d",
+            "pna": "#3fb3a3",
+            "proposed": "#9ba2aa",
+            "ats": "#c4c9cf",
+            "zero": "#e57f75",
         }
     return {
-        "plot_bg": "rgba(252,253,249,0.86)",
-        "surface": "#fcfdf9",
-        "text": "#15231f",
-        "muted": "#5b6964",
-        "line": "rgba(21, 35, 31, 0.13)",
-        "guide": "rgba(21, 35, 31, 0.5)",
+        "plot_bg": "rgba(0,0,0,0)",
+        "surface": "#ffffff",
+        "text": "#161a19",
+        "muted": "#5a615e",
+        "line": "rgba(22, 26, 25, 0.09)",
+        "guide": "rgba(22, 26, 25, 0.45)",
+        "band": "rgba(22, 114, 100, 0.06)",
+        "track": "#dfe2df",
         "pna": "#167264",
-        "proposed": "#b9621e",
-        "ats": "#315f8f",
-        "zero": "#b33b3b",
+        "proposed": "#8a918e",
+        "ats": "#4d5660",
+        "zero": "#a8392f",
     }
 
 
 _ROOT_FONT_SIZE_PX = 16
+
+
+_MONO_FONT = "IBM Plex Mono, Consolas, monospace"
 
 
 _PLOT_TITLE_SIZE_REM = 1.5
@@ -107,8 +114,9 @@ def _plot_base_layout(
             "orientation": "h",
             "yanchor": "bottom",
             "y": 1.02,
-            "xanchor": "right",
-            "x": 1,
+            # Left-aligned so the hover toolbar on the right never covers it.
+            "xanchor": "left",
+            "x": 0,
         },
         "hoverlabel": {
             "bgcolor": colors["surface"],
@@ -118,13 +126,13 @@ def _plot_base_layout(
         "xaxis": {
             "gridcolor": colors["line"],
             "linecolor": colors["line"],
-            "tickfont": {"color": muted, "size": 11},
+            "tickfont": {"color": muted, "size": 11, "family": _MONO_FONT},
             "zerolinecolor": colors["line"],
         },
         "yaxis": {
             "gridcolor": colors["line"],
             "linecolor": colors["line"],
-            "tickfont": {"color": muted, "size": 11},
+            "tickfont": {"color": muted, "size": 11, "family": _MONO_FONT},
             "zerolinecolor": colors["line"],
         },
     }
@@ -289,12 +297,13 @@ def _finalize_axes(
     x_range: list[float] | None = None,
     y_tozero: bool = False,
 ) -> go.Figure:
+    muted = colors.get("muted", colors["text"])
     xaxis: dict[str, object] = {
-        "color": colors["text"],
+        "color": muted,
         "gridcolor": colors["line"],
         "linecolor": colors["line"],
-        "title_font": {"color": colors["text"]},
-        "tickfont": {"color": colors["text"]},
+        "title_font": {"color": muted},
+        "tickfont": {"color": muted, "family": _MONO_FONT},
     }
     if x_linear:
         xaxis.update({"tickmode": "linear", "dtick": 1, "tick0": 1})
@@ -302,11 +311,11 @@ def _finalize_axes(
         xaxis["range"] = x_range
         xaxis["tickformat"] = "d"
     yaxis: dict[str, object] = {
-        "color": colors["text"],
+        "color": muted,
         "gridcolor": colors["line"],
         "linecolor": colors["line"],
-        "title_font": {"color": colors["text"]},
-        "tickfont": {"color": colors["text"]},
+        "title_font": {"color": muted},
+        "tickfont": {"color": muted, "family": _MONO_FONT},
     }
     if y_tozero:
         yaxis["rangemode"] = "tozero"
@@ -339,6 +348,14 @@ def _apply_signal_guides(
         annotation_text=upper_label,
         annotation_font_color=colors["text"],
     )
+    if "band" in colors:
+        fig.add_hrect(
+            y0=0,
+            y1=upper_y,
+            fillcolor=colors["band"],
+            line_width=0,
+            layer="below",
+        )
     return fig
 
 
@@ -357,6 +374,13 @@ def _apply_single_guide(
         annotation_font_color=colors["text"],
     )
     return fig
+
+
+def _lesson_day_range(state: SimulationState) -> list[float] | None:
+    level = active_level(state)
+    if level is None:
+        return None
+    return [0.5, int(level.day_window) + 1.5]
 
 
 def _lesson_one_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
@@ -393,7 +417,9 @@ def _lesson_one_figure(state: SimulationState, theme: str, colors: dict[str, str
     fig.update_traces(x=days, selector={"name": "Backorder"})
     fig.update_traces(y=backorder, selector={"name": "Backorder"})
     _apply_single_guide(fig, colors, y=0, label="Zero on hand")
-    return _finalize_axes(fig, colors, x_linear=True, y_tozero=True)
+    return _finalize_axes(
+        fig, colors, x_linear=True, x_range=_lesson_day_range(state), y_tozero=True
+    )
 
 
 def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
@@ -476,7 +502,9 @@ def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str
         selector={"name": "Backorder"},
     )
     _apply_single_guide(fig, colors, y=0, label="Zero")
-    return _finalize_axes(fig, colors, x_linear=True, y_tozero=True)
+    return _finalize_axes(
+        fig, colors, x_linear=True, x_range=_lesson_day_range(state), y_tozero=True
+    )
 
 
 def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
@@ -492,20 +520,21 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
             go.Indicator(
                 mode="gauge+number",
                 value=fill_pct,
-                number={"suffix": "%", "font": {"color": colors["text"]}},
-                title={"text": "Cumulative Fill Rate", "font": {"color": colors["text"]}},
+                number={
+                    "suffix": "%",
+                    "valueformat": ".1f",
+                    "font": {"color": colors["text"], "family": _MONO_FONT},
+                },
+                title={"text": "Cumulative fill rate", "font": {"color": colors["muted"]}},
                 gauge={
-                    "axis": {"range": [0, 100], "tickcolor": colors["text"]},
-                    "bar": {"color": colors["pna"]},
-                    "bgcolor": colors["plot_bg"],
-                    "bordercolor": colors["line"],
-                    "steps": [
-                        {"range": [0, target_pct], "color": "rgba(248, 113, 113, 0.18)"},
-                        {"range": [target_pct, 100], "color": "rgba(45, 212, 191, 0.18)"},
-                    ],
+                    "shape": "bullet",
+                    "axis": {"range": [0, 100], "tickcolor": colors["muted"]},
+                    "bar": {"color": colors["pna"], "thickness": 0.5},
+                    "bgcolor": colors["track"],
+                    "borderwidth": 0,
                     "threshold": {
-                        "line": {"color": colors["zero"], "width": 4},
-                        "thickness": 0.8,
+                        "line": {"color": colors["text"], "width": 3},
+                        "thickness": 0.9,
                         "value": target_pct,
                     },
                 },
@@ -514,7 +543,7 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
             go.Bar(
                 x=["Complete", "Incomplete"],
                 y=[complete, incomplete],
-                marker_color=[colors["pna"], colors["zero"]],
+                marker_color=[colors["pna"], colors["proposed"]],
                 text=[complete, incomplete],
                 textposition="auto",
                 hovertemplate="%{x} lines: %{y}<extra></extra>",
@@ -550,7 +579,7 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
             "title": "Lines",
         },
     )
-    fig.update_traces(domain={"x": [0.0, 0.6], "y": [0.08, 0.94]}, selector={"type": "indicator"})
+    fig.update_traces(domain={"x": [0.12, 0.6], "y": [0.36, 0.64]}, selector={"type": "indicator"})
     return fig
 
 

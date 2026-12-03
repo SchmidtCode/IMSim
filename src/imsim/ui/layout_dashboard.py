@@ -36,35 +36,35 @@ _GRAPH_CONFIG = {
 }
 
 _POLICY_CONTROLS = (
-    ("number", "Review Cycle", "review-cycle-input", {"value": 14, "min_value": 1}),
-    ("number", "R-Cost", "r-cost-input", {"value": 8, "min_value": 0, "step": 0.01}),
+    ("number", "Review cycle (days)", "review-cycle-input", {"value": 14, "min_value": 1}),
+    ("number", "R-cost ($ per order)", "r-cost-input", {"value": 8, "min_value": 0, "step": 0.01}),
     (
         "number",
-        "K-Cost %",
+        "K-cost (% per year)",
         "k-cost-input",
         {"value": 18, "min_value": 0, "step": 0.1},
     ),
     (
         "number",
-        "Stockout $/unit",
+        "Stockout penalty ($ per unit)",
         "stockout-penalty-input",
         {"value": 5, "min_value": 0, "step": 0.01},
     ),
     (
         "number",
-        "Expedite %/day",
+        "Expedite (% per day)",
         "expedite-rate-input",
         {"value": 3, "min_value": 0, "step": 0.1},
     ),
     (
         "number",
-        "GM %",
+        "Gross margin (%)",
         "gm-input",
         {"value": 15, "min_value": 0, "max_value": 99, "step": 0.1},
     ),
     (
         "number",
-        "Realization %",
+        "Realization (%)",
         "realization-input",
         {"value": 100, "min_value": 50, "max_value": 100, "step": 0.1},
     ),
@@ -72,14 +72,14 @@ _POLICY_CONTROLS = (
 
 _ASQ_CONTROLS = (
     ("toggle", "Enable ASQ OP adjuster", "asq-enabled", {"enabled": True}),
-    ("number", "Min Hits", "asq-min-hits", {"value": 3, "min_value": 0}),
+    ("number", "Min hits", "asq-min-hits", {"value": 3, "min_value": 0}),
     (
         "number",
-        "Max $ Diff",
+        "Max difference ($)",
         "asq-max-diff",
         {"value": 2500, "min_value": 0, "step": 0.01},
     ),
-    ("number", "Period Days", "asq-period-days", {"value": 30, "min_value": 1}),
+    ("number", "Period (days)", "asq-period-days", {"value": 30, "min_value": 1}),
     (
         "toggle",
         "Include transfers in ASQ",
@@ -137,27 +137,27 @@ def _command_rail_panel() -> html.Div:
             html.Div(
                 [
                     _wrapped_action(
-                        "Place Guided Reorder",
+                        "Place guided reorder",
                         "po-button",
                         "primary",
                         "guided-po-wrap",
                     ),
                     _wrapped_action(
-                        "Custom Order",
+                        "Custom order",
                         "place-custom-order-button",
-                        "light",
+                        "secondary",
                         "custom-order-wrap",
                     ),
                     _wrapped_action(
-                        "PO Overview",
+                        "PO overview",
                         "po-overview-button",
-                        "dark",
+                        "secondary",
                         "po-overview-wrap",
                     ),
                     _wrapped_action(
-                        "Add / Import Items",
+                        "Add or import items",
                         "add-item-button",
-                        "light",
+                        "secondary",
                         "add-item-wrap",
                         class_name="button-block",
                     ),
@@ -172,10 +172,7 @@ def _auto_po_controls() -> html.Div:
     return html.Div(
         [
             html.Div(
-                (
-                    "Unlocked reward: auto purchase orders are a sandbox cheat and "
-                    "stay off by default."
-                ),
+                "Auto purchase orders unlock after certification.",
                 id="advanced-sandbox-copy",
                 className="helper-copy mb-2",
             ),
@@ -193,9 +190,11 @@ def _auto_po_controls() -> html.Div:
 def _asq_controls() -> html.Details:
     return html.Details(
         [
-            html.Summary("ASQ Adjuster Settings"),
+            html.Summary("ASQ adjuster settings"),
             *_controls(_ASQ_CONTROLS),
-            action_button("Apply ASQ Now", "apply-asq-button", "info", class_name="button-block"),
+            action_button(
+                "Apply ASQ now", "apply-asq-button", "secondary", class_name="button-block"
+            ),
         ],
         id="asq-controls-shell",
         className="policy-settings",
@@ -209,12 +208,12 @@ def _policy_panel() -> html.Div:
         [
             html.Details(
                 [
-                    html.Summary("Global Parameters"),
+                    html.Summary("Global parameters"),
                     *_controls(_POLICY_CONTROLS),
                     _auto_po_controls(),
                     html.Div(id="update-params-conf", className="mt-3"),
                     action_button(
-                        "Apply Changes",
+                        "Apply changes",
                         "update-params-button",
                         "primary",
                         class_name="button-block mt-2",
@@ -292,7 +291,7 @@ def _graph_panel() -> html.Div:
         [
             html.Div("Signal map", className="panel-label"),
             html.H3(
-                "Inventory Signal Map",
+                "Inventory signal map",
                 className="panel-title",
                 id="graph-panel-title",
             ),
@@ -359,7 +358,7 @@ def dashboard_shell() -> html.Div:
     return html.Div(
         [
             hero_card(
-                kicker="Inventory Management Training",
+                kicker="Inventory management training",
                 kicker_id="experience-kicker",
                 title="Lesson workspace",
                 title_id="experience-title",
@@ -371,32 +370,29 @@ def dashboard_shell() -> html.Div:
                 actions_lg=6,
                 actions=[
                     action_button(
-                        "Start Lesson",
+                        "Start lesson",
                         "start-button",
                         "success",
                         class_name="button-pill",
                     ),
                     action_button(
-                        "Restart Lesson",
+                        "Restart lesson",
                         "reset-button",
-                        "secondary",
-                        class_name="button-pill",
+                        "quiet-danger",
                     ),
                     html.Div(
                         action_button(
-                            "Return to Academy",
+                            "Return to academy",
                             "return-to-menu-button",
                             "secondary",
-                            class_name="button-pill",
                         ),
                         id="lesson-return-wrap",
                     ),
                     html.Div(
                         action_button(
-                            "Return to Academy",
+                            "Return to academy",
                             "simulator-return-button",
                             "secondary",
-                            class_name="button-pill",
                         ),
                         id="simulator-shell",
                         style={"display": "none"},
@@ -413,7 +409,7 @@ def dashboard_shell() -> html.Div:
                                 "Reference",
                                 "experience-reference-button",
                                 "ghost",
-                                class_name="button-pill",
+                                class_name="button-sm",
                             ),
                         ],
                         className="workspace-tools",
@@ -488,7 +484,7 @@ def dashboard_shell() -> html.Div:
                 "Next lesson",
                 id="next-lesson-button",
                 hidden=True,
-                className="imsim-button button-primary button-pill next-lesson",
+                className="imsim-button button-primary next-lesson",
             ),
         ],
         id="dashboard-shell",

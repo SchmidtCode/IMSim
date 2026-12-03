@@ -51,7 +51,7 @@ def test_first_visit_follows_the_system_theme(themed_browser):
     page.goto(url, wait_until="networkidle")
 
     expect(page.locator("#app-theme")).to_have_class(DARK)
-    expect(page.locator("#academy-theme-toggle")).to_have_text(re.compile("Light Mode"))
+    expect(page.locator("#academy-theme-toggle")).to_have_text(re.compile("Light mode"))
     page.emulate_media(color_scheme="light")
     expect(page.locator("#app-theme")).to_have_class(LIGHT)
     assert errors == []

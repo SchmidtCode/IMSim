@@ -77,6 +77,15 @@ _GLOSSARY_ENTRIES = (
 )
 
 
+def display_formula(formula: str) -> str:
+    """Typeset a plain-text formula with real operators for display."""
+    return formula.replace(" x ", " \u00d7 ").replace(" - ", " \u2212 ").replace(" / ", " \u00f7 ")
+
+
+def days_remaining_text(days: int) -> str:
+    return f"{days} day remaining" if days == 1 else f"{days} days remaining"
+
+
 def _compact_lesson_pill_text(row: str) -> str:
     replacements = (
         ("Current fill rate: ", "Fill rate: "),
@@ -191,19 +200,19 @@ def _emergency_replenishment_panel(state: SimulationState, level) -> html.Div:
                 className="helper-copy mb-2",
             ),
             _lesson_snapshot_table(
-                "Before / After RRAR",
-                ("Control", "Normal Buy", "Emergency Buy"),
+                "Before and after RRAR",
+                ("Control", "Normal buy", "Emergency buy"),
                 (
-                    ("Review Cycle", f"{normal_cycle} days", f"{emergency_cycle} days"),
-                    ("Included Lines", str(normal_lines), str(emergency_lines)),
-                    ("Line Point Total", f"{normal_lp:.1f}", f"{emergency_lp:.1f}"),
-                    ("Suggested Qty", f"{normal_qty:.1f}", f"{emergency_qty:.1f}"),
-                    ("Extended Cost", format_money(normal_cost), format_money(emergency_cost)),
+                    ("Review cycle", f"{normal_cycle} days", f"{emergency_cycle} days"),
+                    ("Included lines", str(normal_lines), str(emergency_lines)),
+                    ("Line point total", f"{normal_lp:.1f}", f"{emergency_lp:.1f}"),
+                    ("Suggested qty", f"{normal_qty:.1f}", f"{emergency_qty:.1f}"),
+                    ("Extended cost", format_money(normal_cost), format_money(emergency_cost)),
                     ("Tradeoff", "Standard line coverage", "Higher bridge coverage"),
                 ),
             ),
             _lesson_snapshot_table(
-                "Demand Center Header",
+                "Demand Center header",
                 ("Buyer", "Vendor", "Warehouse", "PLine", "Target", "Merge"),
                 (
                     (
@@ -293,25 +302,47 @@ def academy_progress_children(state: SimulationState) -> list:
     total_levels = len(levels)
     completed = len(state.training.completed_levels)
     current = next_playable_lesson(state.training)
+    steps = []
+    for level in levels:
+        status = academy_level_status(state.training, level)
+        if status == "completed":
+            step_class = "academy-track-step is-completed"
+        elif current is not None and level.index == current.index:
+            step_class = "academy-track-step is-next"
+        else:
+            step_class = "academy-track-step"
+        steps.append(html.Span(className=step_class))
+    up_next_label = "Up next" if current else "Certificate complete"
     return [
         html.Div(
-            html.Strong(f"{completed}/{total_levels}"),
-            className="academy-progress-ring",
-            style={"--progress": f"{100 * completed / total_levels}%"},
-            role="img",
-            **{"aria-label": f"{completed} of {total_levels} lessons complete"},
+            [
+                html.Div(
+                    [f"{completed}/{total_levels}", html.Small("lessons complete")],
+                    className="academy-progress-count",
+                ),
+                html.Div(
+                    [
+                        html.Span(up_next_label, className="panel-label"),
+                        html.Button(
+                            f"Lesson {current.index}: {current.title}",
+                            id="academy-up-next",
+                            n_clicks=0,
+                            className="academy-next-action",
+                        )
+                        if current
+                        else html.Span(f"All {total_levels} lessons passed"),
+                    ],
+                    className="academy-next",
+                ),
+            ],
+            className="academy-progress-head",
         ),
         html.Div(
-            [
-                html.Div("Up next" if current else "Certificate Complete", className="panel-label"),
-                html.Strong(f"Lesson {current.index}" if current else "Complete"),
-                html.Button(
-                    current.title, id="academy-up-next", n_clicks=0, className="academy-next-action"
-                )
-                if current
-                else html.Div("Academy complete"),
-            ],
-            className="academy-next",
+            steps,
+            className="academy-track",
+            style={"--steps": str(total_levels)},
+            role="img",
+            **{"aria-label": f"{completed} of {total_levels} lessons complete"},
         ),
     ]
 
@@ -339,16 +370,6 @@ def lesson_tutorial_children(state: SimulationState) -> list:
     secondary_notes = _lesson_secondary_notes(level)
     if level.teaching_goal:
         framing.append(html.Div(level.teaching_goal, className="helper-copy mb-2"))
-    if level.concept_tags:
-        framing.append(
-            html.Div(
-                [
-                    dbc.Badge(tag, color="secondary", pill=True, class_name="me-1")
-                    for tag in level.concept_tags
-                ],
-                className="mb-2",
-            )
-        )
     if level.index == 2 and state.items:
         item = state.items[0]
         on_order = item_on_order(item)
@@ -357,7 +378,7 @@ def lesson_tutorial_children(state: SimulationState) -> list:
         received = 0.0
         return [
             *framing,
-            html.Div(level.formula, className="lesson-formula-chip"),
+            html.Div(display_formula(level.formula), className="lesson-formula-chip"),
             html.Div(
                 (
                     "This lesson keeps Reserved, Committed, and Received at 0 so the "
@@ -366,7 +387,7 @@ def lesson_tutorial_children(state: SimulationState) -> list:
                 className="helper-copy mb-2",
             ),
             html.Div(
-                (
+                display_formula(
                     "Current PNA = "
                     f"{item.on_hand:.1f} - {reserved:.1f} - {committed:.1f} - "
                     f"{item.backorder:.1f} + {on_order:.1f} + {received:.1f} = {item.pna:.1f}"
@@ -379,14 +400,14 @@ def lesson_tutorial_children(state: SimulationState) -> list:
     if level.index == 18 and state.items:
         return [
             *framing,
-            html.Div(level.formula, className="lesson-formula-chip"),
+            html.Div(display_formula(level.formula), className="lesson-formula-chip"),
             _emergency_replenishment_panel(state, level),
             html.Ul([html.Li(step) for step in level.tutorial_steps], className="lesson-copy-list"),
             *secondary_notes,
         ]
     return [
         *framing,
-        html.Div(level.formula, className="lesson-formula-chip"),
+        html.Div(display_formula(level.formula), className="lesson-formula-chip"),
         *day_basis_helper,
         html.Ul([html.Li(step) for step in level.tutorial_steps], className="lesson-copy-list"),
         *secondary_notes,
@@ -398,7 +419,7 @@ def lesson_objective_children(state: SimulationState) -> list:
     if level is None:
         return [dbc.Alert("No active lesson.", color="secondary")]
     evaluation = evaluate_active_lesson(state)
-    headline = f"{lesson_days_remaining(state)} day(s) remaining"
+    headline = days_remaining_text(lesson_days_remaining(state))
     if evaluation is not None and evaluation.completed:
         headline = "Lesson window closed"
     rows = list(evaluation.metric_rows if evaluation is not None else ())
@@ -458,7 +479,7 @@ def lesson_compact_summary_children(state: SimulationState) -> list:
     headline = (
         "Lesson window closed"
         if evaluation is not None and evaluation.completed
-        else f"{lesson_days_remaining(state)} day(s) remaining"
+        else days_remaining_text(lesson_days_remaining(state))
     )
     objective_rows = [
         _compact_lesson_pill_text(row)
@@ -480,57 +501,63 @@ def lesson_compact_summary_children(state: SimulationState) -> list:
     ]
 
 
+def _level_state(level, state: SimulationState) -> tuple[str, bool]:
+    status = academy_level_status(state.training, level)
+    current = next_playable_lesson(state.training)
+    is_next = status != "locked" and current is not None and current.index == level.index
+    return status, is_next
+
+
 def academy_level_card_children(level_index: int, state: SimulationState) -> list:
     level = academy_levels()[level_index - 1]
-    status = academy_level_status(state.training, level)
-    button_label = {"locked": "Locked", "completed": "Replay Lesson", "unlocked": "Start Lesson"}[
-        status
-    ]
+    status, is_next = _level_state(level, state)
+    if status == "locked":
+        button_label, variant = "Locked", "ghost"
+    elif status == "completed":
+        button_label, variant = "Replay", "secondary"
+    else:
+        button_label, variant = "Start lesson", "primary" if is_next else "secondary"
+    if is_next:
+        state_label, state_class = "Up next", "is-next"
+    elif status == "completed":
+        state_label, state_class = "Completed", "is-completed"
+    elif status == "locked":
+        state_label, state_class = "Locked", "is-locked"
+    else:
+        state_label, state_class = "Open", "is-open"
     return [
+        html.Span(str(level.index), className="academy-lesson-num", **{"aria-hidden": "true"}),
         html.Div(
             [
-                html.H2(f"{level.index}. {level.title}", className="academy-card-title"),
-                _status_icon(status),
+                html.H2(level.title, className="academy-card-title"),
+                html.P(level.summary, className="academy-card-copy"),
             ],
-            className="academy-card-header",
+            className="academy-lesson-main",
         ),
-        html.P(level.summary, className="academy-card-copy"),
-        html.Div(level.formula, className="academy-card-formula"),
+        html.Div(display_formula(level.formula), className="academy-card-formula"),
+        html.Span(state_label, className=f"academy-lesson-state {state_class}"),
         html.Button(
             button_label,
             id=f"academy-level-{level.index}-button",
             n_clicks=0,
-            className="imsim-button button-primary button-block",
+            className=f"imsim-button button-{variant} button-sm",
             disabled=status == "locked",
+            title=f"Lesson {level.index}: {level.title}",
         ),
     ]
-
-
-def _status_icon(status: str):
-    if status == "unlocked":
-        return None
-    return html.Span(
-        "✓" if status == "completed" else "",
-        className=f"academy-icon icon-{status}",
-        role="img",
-        **{"aria-label": status.capitalize()},
-    )
 
 
 def simulator_unlock_children(state: SimulationState) -> list:
     unlocked = state.training.simulator_unlocked
     return [
         html.Div(
-            [
-                html.H2("Simulator", className="academy-card-title"),
-                _status_icon("unlocked" if unlocked else "locked"),
-            ],
+            html.H2("Simulator", className="academy-card-title"),
             className="academy-card-header",
         ),
         html.P(
-            "Run a free-play simulation with imports and policy controls."
+            "Run any item set with your own policy, lead times and imports."
             if unlocked
-            else "Complete all lessons to unlock the free-play simulator.",
+            else "Unlocks after all 19 lessons: free play with imports and policy controls.",
             className="academy-card-copy",
         ),
     ]

@@ -180,7 +180,7 @@ def review_cycle_override_control() -> html.Div:
     return html.Div(
         [
             number_field(
-                "RC Override",
+                "Review cycle override (days)",
                 "review-cycle-override-input",
                 value=14,
                 min_value=1,
@@ -188,7 +188,7 @@ def review_cycle_override_control() -> html.Div:
                 class_name="mb-1",
             ),
             html.Div(
-                "Use this for the current buy only. It resets after an order is placed.",
+                "Applies to the next buy only, then resets.",
                 className="helper-copy mb-2",
             ),
             html.Div(

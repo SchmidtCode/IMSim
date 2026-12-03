@@ -8,20 +8,25 @@ from .components import custom_order_grid_options, custom_order_grid_style, po_o
 from .primitives import action_button, modal_actions, number_field, shell_card, work_modal
 
 _MANUAL_ITEM_FIELDS = (
-    ("Usage Rate", "usage-rate-input", {"min_value": 1}),
-    ("Lead Time", "lead-time-input", {"min_value": 1}),
-    ("Item Cost", "item-cost-input", {"min_value": 0.01, "step": 0.01}),
-    ("Initial PNA", "pna-input", {"min_value": 0, "step": 1}),
-    ("Safety %", "safety-allowance-input", {"min_value": 0.01, "step": 0.1}),
-    ("Standard Pack", "standard-pack-input", {"min_value": 1, "step": 1}),
-    ("Hits / Month", "hits-per-month-input", {"min_value": 1, "step": 1}),
+    ("Usage rate (units per month)", "usage-rate-input", {"min_value": 1}),
+    ("Lead time (days)", "lead-time-input", {"min_value": 1}),
+    ("Item cost ($)", "item-cost-input", {"min_value": 0.01, "step": 0.01}),
+    ("Initial PNA (units)", "pna-input", {"min_value": 0, "step": 1}),
+    ("Safety allowance (%)", "safety-allowance-input", {"min_value": 0.01, "step": 0.1}),
+    ("Standard pack (units)", "standard-pack-input", {"min_value": 1, "step": 1}),
+    ("Hits per month", "hits-per-month-input", {"min_value": 1, "step": 1}),
 )
 
 
 def _number_fields() -> list[html.Div]:
     return [
-        number_field(label, component_id, class_name="mb-2", **props)
-        for label, component_id, props in _MANUAL_ITEM_FIELDS
+        html.Div(
+            [
+                number_field(label, component_id, **props)
+                for label, component_id, props in _MANUAL_ITEM_FIELDS
+            ],
+            className="item-field-grid",
+        )
     ]
 
 
@@ -32,17 +37,18 @@ def _button_row(*buttons: html.Button) -> dbc.Row:
 def _manual_item_card() -> dbc.Card:
     return shell_card(
         [
+            html.H3("Add one item", className="panel-title-small"),
             *_number_fields(),
             html.Div(id="add-item-error", className="mb-2"),
             _button_row(
                 action_button(
-                    "Randomize",
+                    "Fill with random values",
                     "randomize-button",
-                    "secondary",
+                    "ghost",
                     class_name="button-block",
                 ),
                 action_button(
-                    "Add Item",
+                    "Add item",
                     "submit-item-button",
                     "primary",
                     class_name="button-block",
@@ -58,7 +64,7 @@ def _import_card() -> dbc.Card:
         [
             html.H3("Import items", className="panel-title-small"),
             html.P(
-                "Use the seven headers in the sample for your CSV or Excel file.",
+                "Upload a CSV or Excel file with the same seven columns as the sample.",
                 className="helper-copy",
             ),
             dcc.Upload(
@@ -76,7 +82,7 @@ def _import_card() -> dbc.Card:
             ),
             html.Div(id="output-item-upload", className="mt-3"),
             action_button(
-                "Import Items",
+                "Import items",
                 "import-uploaded-items",
                 "primary",
                 class_name="mt-3",
@@ -130,7 +136,7 @@ def _grid_modal(
 
 def add_item_modal() -> dbc.Modal:
     return work_modal(
-        "Add Items",
+        "Add or import items",
         "add-item-modal",
         dbc.Row(
             [
@@ -145,7 +151,7 @@ def add_item_modal() -> dbc.Modal:
 
 def custom_order_modal() -> dbc.Modal:
     return work_modal(
-        "Place Custom Order",
+        "Place custom order",
         "place-custom-order-modal",
         _grid(
             "custom-order-grid",
@@ -162,7 +168,7 @@ def custom_order_modal() -> dbc.Modal:
         footer=modal_actions(
             [
                 action_button("Cancel", "cancel-custom-order-button", "secondary"),
-                action_button("Place Order", "place-order-button", "primary"),
+                action_button("Place order", "place-order-button", "primary"),
             ]
         ),
         size="xl",
@@ -174,13 +180,13 @@ def custom_order_modal() -> dbc.Modal:
 
 def po_overview_modal() -> dbc.Modal:
     return _grid_modal(
-        title="PO Overview",
+        title="Open purchase orders",
         component_id="po-overview-modal",
         grid_id="po-overview-grid",
         options=po_overview_grid_options(),
         footer_buttons=[
-            action_button("Expedite Selected", "po-expedite-button", "secondary", disabled=True),
-            action_button("Cancel Selected", "po-cancel-button", "danger", disabled=True),
+            action_button("Cancel selected POs", "po-cancel-button", "quiet-danger", disabled=True),
             action_button("Close", "po-overview-close", "secondary"),
+            action_button("Expedite selected", "po-expedite-button", "primary", disabled=True),
         ],
     )

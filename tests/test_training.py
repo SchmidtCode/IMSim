@@ -239,7 +239,7 @@ def test_workspace_variants_drive_figure_and_grid_sizes():
     assert certification_grid.style["height"] == "auto"
     assert certification_grid.dashGridOptions["domLayout"] == "autoHeight"
     assert certification_grid.columnDefs[-1]["field"] == "soq"
-    assert certification_grid.columnDefs[-1]["minWidth"] == 96
+    assert certification_grid.columnDefs[-1]["minWidth"] == 72
     assert certification_figure.layout.height == 360
     assert isinstance(simulator_grid, AgGrid)
     assert simulator_grid.style["height"] == "28rem"
@@ -248,7 +248,7 @@ def test_workspace_variants_drive_figure_and_grid_sizes():
     assert "paginationPageSize" not in simulator_grid.dashGridOptions
     assert simulator_grid.columnSize == "sizeToFit"
     assert simulator_grid.columnDefs[-1]["field"] == "soq"
-    assert simulator_grid.columnDefs[-1]["minWidth"] == 96
+    assert simulator_grid.columnDefs[-1]["minWidth"] == 72
     assert simulator_figure.layout.height == 460
     assert certification_figure.layout.meta["layout_signature"].startswith(
         "workspace_certification:items:"
@@ -576,7 +576,7 @@ def test_custom_order_and_po_overview_use_ag_grid():
     assert isinstance(po_grid, AgGrid)
     assert po_grid.id == "po-overview-grid"
     assert po_grid.rowData[0]["receipt_id"]
-    assert po_grid.columnDefs[1]["headerName"] == "PO Line"
+    assert po_grid.columnDefs[1]["headerName"] == "PO line"
     assert po_grid.dashGridOptions["rowSelection"]["mode"] == "multiRow"
     assert po_grid.dashGridOptions["rowSelection"]["enableClickSelection"] is True
     assert po_grid.dashGridOptions["rowSelection"]["enableSelectionWithoutKeys"] is True
@@ -962,8 +962,8 @@ def test_academy_progress_shows_certificate_complete_after_final_lesson_complete
 
     text = " ".join(_component_text(academy_progress_children(state)))
 
-    assert "Certificate Complete" in text
-    assert "Complete" in text
+    assert "Certificate complete" in text
+    assert "All 19 lessons passed" in text
     assert "Up next" not in text
     assert "Highest playable lesson" not in text
 

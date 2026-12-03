@@ -58,9 +58,9 @@ class CallbackRegistrarContext:
         disabled: bool = False,
         resumable: bool = False,
     ) -> tuple[str, str]:
-        mode = "Simulation" if state.training.current_view == "simulator" else "Lesson"
+        mode = "simulation" if state.training.current_view == "simulator" else "lesson"
         if disabled:
-            label = "Lesson Complete" if state.training.current_view == "lesson" else "Disabled"
+            label = "Lesson complete" if state.training.current_view == "lesson" else "Disabled"
             return label, self.button_class("secondary", "button-pill")
         if running:
             return f"Pause {mode}", self.button_class("warning", "button-pill")

@@ -45,7 +45,7 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
     theme_classes = {
         theme: {
             "app": f"imsim-theme theme-{theme}",
-            "toggleLabel": "Light Mode" if theme == "dark" else "Dark Mode",
+            "toggleLabel": "Light mode" if theme == "dark" else "Dark mode",
             "modalSuffix": " theme-dark" if theme == "dark" else "",
             "grid": _grid_theme_class(theme),
         }

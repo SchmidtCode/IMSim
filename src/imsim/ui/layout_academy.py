@@ -13,30 +13,20 @@ from .academy_components import (
 from .primitives import action_button, hero_row, shell_card
 
 
-def _academy_card_col(children: object) -> dbc.Col:
-    return dbc.Col(
-        shell_card(
-            children,
-            class_name="academy-card h-100",
-        ),
-        lg=4,
-        md=6,
-        className="d-flex",
-    )
-
-
-def _academy_level_col(level_index: int, initial_state: SimulationState) -> dbc.Col:
-    return _academy_card_col(
+def _academy_lesson_row(level_index: int, initial_state: SimulationState) -> html.Li:
+    # The row keeps a static class: callbacks replace its children, and CSS reads
+    # the row's state from the state label inside it.
+    return html.Li(
         html.Div(
             academy_level_card_children(level_index, initial_state),
             id=f"academy-level-{level_index}-card",
-            className="academy-card-content",
+            className="academy-card academy-lesson-row",
         )
     )
 
 
 def _simulator_col(initial_state: SimulationState) -> dbc.Col:
-    return _academy_card_col(
+    return dbc.Col(
         html.Div(
             [
                 html.Div(
@@ -45,15 +35,17 @@ def _simulator_col(initial_state: SimulationState) -> dbc.Col:
                     className="academy-card-status-block",
                 ),
                 action_button(
-                    "Open Simulator" if initial_state.training.simulator_unlocked else "Locked",
+                    "Open simulator" if initial_state.training.simulator_unlocked else "Locked",
                     "academy-simulator-button",
-                    "primary",
+                    "secondary",
                     disabled=not initial_state.training.simulator_unlocked,
-                    class_name="button-block mt-3",
+                    class_name="button-sm",
                 ),
             ],
-            className="academy-card-content",
-        )
+            className="academy-simulator-panel",
+        ),
+        lg=4,
+        md=5,
     )
 
 
@@ -76,27 +68,27 @@ def academy_menu_shell(initial_state: SimulationState) -> html.Div:
             shell_card(
                 [
                     hero_row(
-                        kicker="Inventory Management Training",
+                        kicker="Inventory management training",
                         title="IMSim Academy",
                         copy=(
-                            "Practice replenishment decisions through guided lessons, "
-                            "then unlock the simulator when the operating model clicks."
+                            "Learn replenishment one decision at a time: 19 guided lessons, "
+                            "then a free-play simulator."
                         ),
                         actions=[
                             action_button(
-                                "Reset Progress",
-                                "academy-reset-progress-button",
-                                "secondary",
-                                class_name="button-pill",
-                            ),
-                            action_button(
-                                "Unlock All",
+                                "Unlock all lessons",
                                 "academy-cheat-code-button",
-                                "secondary",
-                                class_name="button-pill",
+                                "link",
+                                class_name="button-sm",
                             ),
                             action_button(
-                                "Dark Mode",
+                                "Reset progress",
+                                "academy-reset-progress-button",
+                                "quiet-danger",
+                                class_name="button-sm",
+                            ),
+                            action_button(
+                                "Dark mode",
                                 "academy-theme-toggle",
                                 "ghost",
                                 class_name="theme-toggle-button button-sm",
@@ -104,8 +96,8 @@ def academy_menu_shell(initial_state: SimulationState) -> html.Div:
                             action_button(
                                 "Reference",
                                 "academy-reference-button",
-                                "ghost",
-                                class_name="button-pill",
+                                "secondary",
+                                class_name="button-sm",
                             ),
                         ],
                         left_lg=6,
@@ -118,19 +110,20 @@ def academy_menu_shell(initial_state: SimulationState) -> html.Div:
                                 html.Div(
                                     id="academy-progress-summary", className="academy-progress"
                                 ),
-                                md=6,
+                                md=7,
                                 lg=8,
                             ),
                             _simulator_col(initial_state),
                         ],
-                        className="g-3 align-items-center academy-overview",
+                        className="g-3 align-items-end academy-overview",
                     ),
-                    dbc.Row(
+                    html.Ol(
                         [
-                            _academy_level_col(level.index, initial_state)
+                            _academy_lesson_row(level.index, initial_state)
                             for level in academy_levels()
                         ],
-                        className="g-3 mt-2",
+                        className="academy-lesson-list",
+                        **{"aria-label": "Lessons"},
                     ),
                 ],
                 class_name="academy-shell mb-4",
@@ -166,13 +159,8 @@ def lesson_shell() -> html.Div:
                                     ),
                                 ]
                             ),
-                            html.Button(
-                                id="lesson-intro-dismiss-button",
-                                className="btn-close",
-                                **{"aria-label": "Enter lesson"},
-                            ),
                         ],
-                        close_button=False,
+                        close_button=True,
                         class_name="lesson-intro-header",
                     ),
                     dbc.ModalBody(
@@ -198,6 +186,14 @@ def lesson_shell() -> html.Div:
                             ),
                         ],
                         class_name="lesson-intro-body",
+                    ),
+                    dbc.ModalFooter(
+                        action_button(
+                            "Go to lesson",
+                            "lesson-intro-dismiss-button",
+                            "primary",
+                        ),
+                        class_name="lesson-intro-footer",
                     ),
                 ],
                 id="lesson-intro-modal",
