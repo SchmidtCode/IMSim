@@ -181,7 +181,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             settings.asq.period_days,
             settings.asq.include_transfers,
             override or settings.r_cycle,
-            f"Review Cycle Override Active: {override} days" if override_active else "",
+            f"Review cycle override active: {override} days" if override_active else "",
             {} if override_active else {"display": "none"},
         )
 

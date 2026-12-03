@@ -4541,6 +4541,21 @@ body {
   font-size: var(--imsim-fs-sm);
 }
 
+/* Wide screens: copy and button share one row so the panel stays about as
+   tall as the progress block beside it. */
+@media (min-width: 992px) {
+  .academy-simulator-panel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--imsim-space-2) var(--imsim-space-4);
+    padding: var(--imsim-space-3) var(--imsim-space-4);
+  }
+
+  .academy-simulator-panel .academy-card-status-block {
+    gap: var(--imsim-space-1);
+  }
+}
+
 /* Lesson path: one row per lesson, one Start on the next lesson. */
 .academy-lesson-list {
   list-style: none;

@@ -320,18 +320,26 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
     )
     def handle_review_cycle_override(override_days, client_data, session_revision):
         session_id, state = ctx.require_session(client_data)
+        settings = state.global_settings
+        current = settings.review_cycle_override_days or settings.r_cycle
+        try:
+            unchanged = int(float(override_days)) == current
+        except TypeError, ValueError:
+            unchanged = False
+        if unchanged:
+            raise PreventUpdate
         if not (
             is_action_allowed(state, "review_cycle_override")
             or is_action_allowed(state, "update_parameters")
         ):
             return dash.no_update, dbc.Alert(
-                "Review Cycle Override unlocks in later lessons.",
+                "Review cycle override unlocks in later lessons.",
                 color="warning",
                 duration=3000,
             )
         if override_days in (None, ""):
             return dash.no_update, dbc.Alert(
-                "Enter a positive RC Override value.",
+                "Enter a positive number of days.",
                 color="warning",
                 duration=3000,
             )
@@ -339,13 +347,13 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             days = int(float(override_days))
         except TypeError, ValueError:
             return dash.no_update, dbc.Alert(
-                "Enter a numeric RC Override value.",
+                "Enter the override as a number of days.",
                 color="danger",
                 duration=3000,
             )
         if days <= 0:
             return dash.no_update, dbc.Alert(
-                "Enter a positive RC Override value.",
+                "Enter a positive number of days.",
                 color="danger",
                 duration=3000,
             )
@@ -353,15 +361,15 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             if state.global_settings.review_cycle_override_days is None:
                 raise PreventUpdate
             state.global_settings.review_cycle_override_days = None
-            message = "Using regular Review Cycle."
+            message = "Back to the regular review cycle."
             color = "secondary"
             record_review_cycle_override_cleared(state)
         else:
             state.global_settings.review_cycle_override_days = days
-            message = f"RC Override active for this buy: {days} days."
+            message = f"Review cycle override set for the next buy: {days} days."
             color = "success"
             if days > state.global_settings.r_cycle * 2:
-                message += " This is more than 2x regular RC and may increase buy quantity."
+                message += " That is more than twice the regular cycle, so the buy may be larger."
                 color = "warning"
             record_review_cycle_override_applied(state)
         for item in state.items:
