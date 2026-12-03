@@ -151,7 +151,7 @@ def _command_rail_panel() -> html.Div:
                     _wrapped_action(
                         "PO Overview",
                         "po-overview-button",
-                        "dark",
+                        "secondary",
                         "po-overview-wrap",
                     ),
                     _wrapped_action(

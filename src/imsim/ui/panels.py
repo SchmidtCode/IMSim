@@ -20,7 +20,7 @@ def _lesson_snapshot_table(
 ) -> html.Div:
     return html.Div(
         [
-            html.Div(label, className="panel-title"),
+            html.Div(label, className="panel-title-small"),
             html.Table(
                 [
                     html.Thead(html.Tr([html.Th(header) for header in headers])),
@@ -33,24 +33,29 @@ def _lesson_snapshot_table(
     )
 
 
-def _lesson_snapshot_disclosure(
+LESSON_SNAPSHOT_TITLE = "Lesson Snapshot"
+
+
+def _disclosure(
     body: html.Div,
     *,
-    label: str = "Show snapshot details",
-    hint: str = "Status and goal details",
+    label: str,
+    hint: str,
+    label_class_name: str | None = None,
     open_by_default: bool = False,
+    element_id: str | None = None,
 ) -> html.Details:
-    props: dict[str, object] = {
-        "id": "lesson-snapshot-disclosure",
-        "className": "lesson-snapshot-disclosure",
-    }
+    props: dict[str, object] = {"className": "lesson-snapshot-disclosure"}
+    if element_id is not None:
+        props["id"] = element_id
     if open_by_default:
         props["open"] = True
+    label_props = {"className": label_class_name} if label_class_name else {}
     return html.Details(
         [
             html.Summary(
                 [
-                    html.Span(label),
+                    html.Span(label, **label_props),
                     html.Span(hint, className="lesson-disclosure-hint"),
                 ],
                 className="lesson-disclosure-summary",
@@ -58,6 +63,27 @@ def _lesson_snapshot_disclosure(
             html.Div(body, className="lesson-disclosure-body"),
         ],
         **props,
+    )
+
+
+def _lesson_snapshot_disclosure(
+    body: html.Div,
+    *,
+    hint: str,
+    open_by_default: bool = False,
+) -> html.Details:
+    """The collapsible Lesson Snapshot. Its summary doubles as the card title.
+
+    Only this disclosure carries the ``lesson-snapshot-disclosure`` id, which
+    ``assets/lesson_snapshot.js`` uses to remember whether it is open.
+    """
+    return _disclosure(
+        body,
+        label=LESSON_SNAPSHOT_TITLE,
+        hint=hint,
+        label_class_name="panel-title",
+        open_by_default=open_by_default,
+        element_id="lesson-snapshot-disclosure",
     )
 
 
@@ -209,6 +235,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
         item = state.items[0]
         status = "Depleted" if item.on_hand <= 0 else "Available"
         return [
+            html.H3(LESSON_SNAPSHOT_TITLE, className="panel-title"),
             html.Div(
                 [
                     _lesson_snapshot_table(
@@ -237,7 +264,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                     ),
                 ],
                 className="lesson-snapshot-stack",
-            )
+            ),
         ]
     if level is not None and level.index == 2 and state.items:
         item = state.items[0]

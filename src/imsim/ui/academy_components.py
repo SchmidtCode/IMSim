@@ -16,7 +16,7 @@ from ..services.training import (
     lesson_days_remaining,
     next_playable_lesson,
 )
-from .panels import _lesson_snapshot_disclosure, _lesson_snapshot_table
+from .panels import _disclosure, _lesson_snapshot_table
 
 _GLOSSARY_ENTRIES = (
     (
@@ -119,7 +119,7 @@ def _lesson_secondary_note(
     hint: str,
     copy: str,
 ) -> html.Details:
-    return _lesson_snapshot_disclosure(
+    return _disclosure(
         html.Div(copy, className="helper-copy mb-0"),
         label=title,
         hint=hint,

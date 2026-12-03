@@ -434,6 +434,49 @@ def test_lesson_snapshot_can_preserve_expanded_state():
     assert snapshot_json["props"]["open"] is True
 
 
+def _find_all(component, predicate) -> list:
+    found = [component] if predicate(component) else []
+    children = getattr(component, "children", None)
+    if isinstance(children, (list, tuple)):
+        for child in children:
+            found.extend(_find_all(child, predicate))
+    elif children is not None and not isinstance(children, str):
+        found.extend(_find_all(children, predicate))
+    return found
+
+
+def test_lesson_snapshots_share_one_title_and_heading_style():
+    for level_index in range(1, 20):
+        state = build_level_state(f"level-{level_index}")
+        children = html.Div(service_card_children(state))
+
+        titles = _find_all(
+            children,
+            lambda c: getattr(c, "className", None) == "panel-title",
+        )
+        assert [t.children for t in titles] == ["Lesson Snapshot"], level_index
+        headings = _find_all(
+            children,
+            lambda c: getattr(c, "className", None) == "lesson-snapshot-block",
+        )
+        assert headings, level_index
+        assert all(h.children[0].className == "panel-title-small" for h in headings), level_index
+
+
+def test_lesson_notes_do_not_reuse_the_snapshot_disclosure_id():
+    for level_index in range(1, 20):
+        state = build_level_state(f"level-{level_index}")
+        ids = [
+            c.id
+            for c in _find_all(
+                html.Div(lesson_tutorial_children(state)),
+                lambda c: isinstance(c, html.Details),
+            )
+            if getattr(c, "id", None)
+        ]
+        assert "lesson-snapshot-disclosure" not in ids, level_index
+
+
 def test_level_seven_uses_full_pna_formula_wording():
     level = academy_level("level-7")
 
