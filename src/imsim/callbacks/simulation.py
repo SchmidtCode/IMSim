@@ -32,12 +32,12 @@ def _day_label(state) -> str:
 
 def _status_label(state) -> str:
     if state.is_initialized:
-        return "Status: Running"
+        return "Running"
     if state.training.lesson_status == "passed":
-        return "Status: Lesson complete"
+        return "Lesson complete"
     if state.training.lesson_status == "failed":
-        return "Status: Lesson failed"
-    return "Status: Ready" if state.training.current_view != "main_menu" else "Status: Academy menu"
+        return "Lesson failed"
+    return "Ready" if state.training.current_view != "main_menu" else "Academy menu"
 
 
 def _start_button_view(state, ctx: CallbackRegistrarContext) -> tuple[str, str, bool]:
@@ -174,7 +174,8 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         feedback = dash.no_update
         if asq_changed:
             feedback = dbc.Alert(
-                f"ASQ month-end applied on {asq_changed} item(s).",
+                f"Month-end ASQ raised the order point on {asq_changed} "
+                f"{'item' if asq_changed == 1 else 'items'}.",
                 color="info",
                 duration=4000,
             )

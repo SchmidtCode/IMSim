@@ -117,7 +117,7 @@ def test_level_one_uses_on_hand_lesson_graph():
     assert figure.layout.title.text is None
     assert figure.layout.height == 340
     assert figure.layout.margin.to_plotly_json() == {"l": 24.0, "r": 24.0, "t": 24.0, "b": 38.4}
-    assert [trace.name for trace in figure.data] == ["On Hand", "Backorder"]
+    assert [trace.name for trace in figure.data] == ["On hand", "Backorder"]
     assert figure.data[0].line.width == 3.0
     assert figure.data[0].marker.size == 8.0
     assert figure.data[1].marker.size == 7.0
@@ -131,8 +131,8 @@ def test_level_two_uses_simple_quantity_graph():
     assert figure.layout.title.text is None
     assert figure.layout.height == 392
     assert [trace.name for trace in figure.data] == [
-        "On Hand",
-        "On Order",
+        "On hand",
+        "On order",
         "PNA",
         "OP",
         "Backorder",
@@ -168,9 +168,9 @@ def test_signal_map_uses_stable_schema_and_uirevision():
     assert [trace.name for trace in figure.data] == [
         "PNA",
         "PNA + SOQ",
-        "Available to Sell",
+        "ATS",
         "0 PNA",
-        "Stockout Today",
+        "Stockout today",
     ]
     assert figure.layout.hovermode == "closest"
     assert figure.layout.uirevision == "signal-map:dark"
@@ -242,7 +242,9 @@ def test_workspace_variants_drive_figure_and_grid_sizes():
     assert certification_grid.columnDefs[-1]["minWidth"] == 72
     assert certification_figure.layout.height == 360
     assert isinstance(simulator_grid, AgGrid)
-    assert simulator_grid.style["height"] == "28rem"
+    # The simulator grid fits its rows, capped where the pager takes over.
+    simulator_rows = 42 + max(len(simulator_state.items), 3) * 38 + 52
+    assert simulator_grid.style["height"] == f"min({simulator_rows}px, 28rem)"
     assert simulator_grid.dashGridOptions["pagination"] is True
     assert simulator_grid.dashGridOptions["paginationAutoPageSize"] is True
     assert "paginationPageSize" not in simulator_grid.dashGridOptions
@@ -278,7 +280,7 @@ def test_level_seventeen_uses_exception_boundary_figure():
         "PNA",
         "Critical Point",
         "Surplus Threshold",
-        "On Hand",
+        "On hand",
     ]
 
 
@@ -388,7 +390,7 @@ def test_review_cycle_override_rebuilds_signal_map_lp_guide():
     assert not isinstance(refreshed, Patch)
     assert refreshed.layout.meta["layout_signature"].endswith("effective_cycle:11")
     assert refreshed.layout.shapes[1].y0 == 11
-    assert refreshed.layout.annotations[1].text == "LP Override (11d)"
+    assert refreshed.layout.annotations[1].text == "LP override (11d)"
 
 
 def test_inventory_table_uses_ag_grid_with_lesson_visible_columns():
@@ -514,9 +516,9 @@ def test_after_overhead_rows_use_level_target_without_duplicate_objective_copy()
     objective_children = lesson_objective_children(state)
 
     assert evaluation is not None
-    assert "After-overhead GM: 30.0% / target -5.0%" in evaluation.metric_rows
+    assert "After-overhead GM: 30.0% (target -5.0%)" in evaluation.metric_rows
     objective_rows = [item.children for item in objective_children[-1].children]
-    assert objective_rows.count("After-overhead GM: 30.0% / target -5.0%") == 1
+    assert objective_rows.count("After-overhead GM: 30.0% (target -5.0%)") == 1
     assert not any("Current after-overhead GM:" in row for row in objective_rows)
 
 
@@ -527,8 +529,8 @@ def test_compact_summary_keeps_all_goal_rows_for_three_check_lessons():
     pill_text = [child.children for child in compact_children[1].children]
 
     assert len(pill_text) == 4
-    assert "Fill rate: n/a / target 97.0%" in pill_text
-    assert "After-OH GM: n/a / target 0.0%" in pill_text
+    assert "Fill rate: \u2014 (target 97.0%)" in pill_text
+    assert "After-OH GM: \u2014 (target 0.0%)" in pill_text
     assert "Close backorder: 0" in pill_text
 
 
@@ -583,7 +585,10 @@ def test_custom_order_and_po_overview_use_ag_grid():
     assert po_grid.dashGridOptions["rowSelection"]["checkboxes"] is True
     assert po_grid.dashGridOptions["rowSelection"]["headerCheckbox"] is True
     assert custom_order_grid.style == custom_order_grid_style(len(custom_order_grid.rowData))
-    assert po_grid.style["height"] == "26rem"
+    # Sized by its rows (auto height, 10 per page) rather than a fixed box.
+    assert po_grid.dashGridOptions["domLayout"] == "autoHeight"
+    assert po_grid.dashGridOptions["paginationPageSize"] == 10
+    assert "height" not in po_grid.style
 
 
 def test_custom_orders_accept_user_quantities_and_ignore_bad_entries():
@@ -899,7 +904,7 @@ def test_emergency_bridge_lesson_reflects_active_override_before_order():
 
     assert evaluation is not None
     assert any(
-        "Temporary review cycle override used: yes / target 11 days" in row
+        "Temporary review cycle override used: yes (target 11 days)" in row
         for row in evaluation.metric_rows
     )
 

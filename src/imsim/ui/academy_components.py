@@ -18,61 +18,77 @@ from ..services.training import (
 )
 from .panels import _lesson_snapshot_disclosure, _lesson_snapshot_table
 
-_GLOSSARY_ENTRIES = (
+# Grouped the way a planner reads a stock card: position, demand, levels, quantities.
+_GLOSSARY_GROUPS = (
     (
-        "PNA",
-        "Projected net available. The inventory position used for replenishment decisions. "
-        "Full training formula: on hand - reserved - committed - backordered + on "
-        "order + received.",
+        "Stock position",
+        (
+            (
+                "PNA",
+                "Projected net available: the position replenishment decisions use. "
+                "On hand \u2212 reserved \u2212 committed \u2212 backordered + on order "
+                "+ received.",
+            ),
+            (
+                "On hand",
+                "Physical stock in the warehouse, before future receipts or unfilled demand.",
+            ),
+            ("ATS", "Available to sell: on-hand stock that can ship today."),
+            ("On order", "Quantity ordered from the supplier but not yet received."),
+            ("Backorder", "Demand that could not be filled from available stock."),
+        ),
     ),
     (
-        "On hand",
-        "Physical stock currently available in the warehouse before considering future "
-        "receipts or unresolved demand.",
-    ),
-    ("On order", "Quantity already ordered but not yet received."),
-    ("Backorder", "Demand that could not be filled from available stock."),
-    ("Usage rate", "The monthly demand pace used by the simulator."),
-    ("Daily usage", "Usage rate divided by day basis."),
-    ("Lead time", "The time between placing an order and receiving it."),
-    ("OP", "Order point. The level where replenishment should begin."),
-    (
-        "Safety stock",
-        "Extra stock added to protect against normal demand or lead-time variation.",
+        "Demand and timing",
+        (
+            ("Usage rate", "Monthly demand the simulator draws from."),
+            ("Daily usage", "Usage rate \u00f7 day basis."),
+            ("Hits", "How many order lines ask for the item each month."),
+            ("Lead time", "Days between placing an order and receiving it."),
+        ),
     ),
     (
-        "LP",
-        "Line point. The higher review threshold used to decide what else should ride "
-        "along during a line review.",
-    ),
-    ("OQ", "Order quantity. The practical quantity to buy when replenishment is needed."),
-    (
-        "EOQ",
-        "Economic order quantity. A calculated quantity that balances replenishment cost "
-        "and carrying cost.",
-    ),
-    (
-        "SOQ",
-        "Suggested order quantity. The simulator's recommendation after considering PNA, "
-        "OP/LP, OQ, and standard pack rounding.",
-    ),
-    ("Standard pack", "Supplier pack increment used to round suggested buys."),
-    ("Critical point", "Urgent replenishment threshold below normal protection."),
-    (
-        "Surplus threshold",
-        "LP + OQ in the simulator's short-term overstock model.",
+        "Reorder levels",
+        (
+            ("OP", "Order point: the PNA level where replenishment should begin."),
+            (
+                "Safety stock",
+                "Extra stock that covers normal swings in demand or lead time.",
+            ),
+            (
+                "LP",
+                "Line point: a higher threshold that decides which other items on the "
+                "same product line ride along on a line review.",
+            ),
+            ("Critical point", "An urgent threshold below normal protection."),
+            ("Surplus threshold", "LP + OQ. Stock above it counts as short-term overstock."),
+        ),
     ),
     (
-        "Fill rate",
-        "Percent of stock lines completed without a stockout miss.",
+        "Order quantities",
+        (
+            ("OQ", "Order quantity: the practical amount to buy when an item reorders."),
+            (
+                "EOQ",
+                "Economic order quantity: balances the cost of ordering against the cost "
+                "of carrying stock.",
+            ),
+            (
+                "SOQ",
+                "Suggested order quantity: what the simulator recommends after PNA, OP, "
+                "LP, OQ and standard pack rounding.",
+            ),
+            ("Standard pack", "The supplier's pack size; suggested buys round up to it."),
+            (
+                "ASQ",
+                "Average sales quantity: units per hit. When one typical order is larger "
+                "than the OP, the ASQ adjuster raises the OP to cover it.",
+            ),
+        ),
     ),
     (
-        "Hits",
-        "How often an item appears on demand lines. Used to show customer frequency/popularity.",
-    ),
-    (
-        "ASQ",
-        "Average sales quantity. Keep locked until advanced and certification content.",
+        "Service",
+        (("Fill rate", "Share of stock lines filled completely, with no stockout."),),
     ),
 )
 
@@ -91,15 +107,15 @@ def _compact_lesson_pill_text(row: str) -> str:
         ("Current fill rate: ", "Fill rate: "),
         ("Current after-overhead GM: ", "After-OH GM: "),
         ("After-overhead GM: ", "After-OH GM: "),
-        ("Items closing at/above OP: ", "At/above OP: "),
-        ("Close with PNA at/above OP: ", "PNA at/above OP: "),
+        ("Items closing at or above OP: ", "At or above OP: "),
+        ("Close with PNA at or above OP: ", "PNA at or above OP: "),
         ("Reorder triggered after PNA fell below OP: ", "Below-OP reorder: "),
         ("Guided reorders used: ", "Guided reorders: "),
         ("Manual custom orders used: ", "Custom orders: "),
         ("Parameter updates used: ", "Policy updates: "),
         ("On-order inventory: ", "On order: "),
         ("Avg inventory value: ", "Avg inv value: "),
-        ("Items at/below critical point: ", "At/below CP: "),
+        ("Items at or below critical point: ", "At or below CP: "),
         ("Items above surplus threshold: ", "Above surplus: "),
         ("Backorder at close: ", "Close backorder: "),
     )
@@ -230,27 +246,25 @@ def _emergency_replenishment_panel(state: SimulationState, level) -> html.Div:
     )
 
 
-def _reference_definition_block(term: str, definition: str) -> html.Div:
-    return html.Div(
+def _reference_group(title: str, entries) -> html.Section:
+    return html.Section(
         [
-            html.Div(term, className="lesson-snapshot-label"),
-            html.Div(definition, className="helper-copy mb-0"),
+            html.H3(title, className="reference-group-title"),
+            html.Dl(
+                [
+                    html.Div([html.Dt(term), html.Dd(definition)], className="reference-entry")
+                    for term, definition in entries
+                ],
+                className="reference-entry-list",
+            ),
         ],
-        className="reference-entry",
+        className="reference-group",
     )
 
 
 def reference_modal_children() -> list:
     glossary = html.Div(
-        [
-            html.Div(
-                [
-                    _reference_definition_block(term, definition)
-                    for term, definition in _GLOSSARY_ENTRIES
-                ],
-                className="reference-entry-list",
-            ),
-        ],
+        [_reference_group(title, entries) for title, entries in _GLOSSARY_GROUPS],
         className="reference-panel",
     )
     csd_mapping = html.Div(
@@ -288,7 +302,7 @@ def reference_modal_children() -> list:
         dbc.Tabs(
             [
                 dbc.Tab(glossary, label="Glossary", tab_id="glossary"),
-                dbc.Tab(csd_mapping, label="CSD Mapping", tab_id="csd-mapping"),
+                dbc.Tab(csd_mapping, label="CSD mapping", tab_id="csd-mapping"),
             ],
             id="reference-tabs",
             active_tab="glossary",
@@ -425,7 +439,7 @@ def lesson_objective_children(state: SimulationState) -> list:
     rows = list(evaluation.metric_rows if evaluation is not None else ())
     if "fill_rate_min" in level.win_conditions:
         fill = fill_rate(state)
-        fill_value = "n/a" if fill is None else f"{fill * 100:.1f}%"
+        fill_value = "\u2014" if fill is None else f"{fill * 100:.1f}%"
         rows.insert(0, f"Current fill rate: {fill_value}")
     children: list = []
     if state.training.lesson_status in {"passed", "failed"} and (

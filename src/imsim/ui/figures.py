@@ -51,6 +51,8 @@ _ROOT_FONT_SIZE_PX = 16
 
 
 _MONO_FONT = "IBM Plex Mono, Consolas, monospace"
+# Short legend names let the signal-map legend fit two entries per row on a phone.
+_ATS_TRACE = "ATS"
 
 
 _PLOT_TITLE_SIZE_REM = 1.5
@@ -391,7 +393,7 @@ def _lesson_one_figure(state: SimulationState, theme: str, colors: dict[str, str
     fig = go.Figure(
         data=[
             _empty_line_trace(
-                name="On Hand",
+                name="On hand",
                 line=_plot_line(colors["pna"]),
                 marker=_plot_marker(colors["pna"], _PLOT_MARKER_SIZE_REM["lesson"]),
                 hovertemplate="On hand %{y:.1f}<extra></extra>",
@@ -412,8 +414,8 @@ def _lesson_one_figure(state: SimulationState, theme: str, colors: dict[str, str
         uirevision=f"lesson-1:{theme}",
         meta=_figure_meta("lesson-1", theme),
     )
-    fig.update_traces(x=days, selector={"name": "On Hand"})
-    fig.update_traces(y=on_hand, selector={"name": "On Hand"})
+    fig.update_traces(x=days, selector={"name": "On hand"})
+    fig.update_traces(y=on_hand, selector={"name": "On hand"})
     fig.update_traces(x=days, selector={"name": "Backorder"})
     fig.update_traces(y=backorder, selector={"name": "Backorder"})
     _apply_single_guide(fig, colors, y=0, label="Zero on hand")
@@ -429,7 +431,7 @@ def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str
     fig = go.Figure(
         data=[
             _empty_line_trace(
-                name="On Hand",
+                name="On hand",
                 line=_plot_line(colors["pna"]),
                 marker=_plot_marker(
                     colors["pna"],
@@ -439,7 +441,7 @@ def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str
                 hovertemplate="On hand %{y:.1f}<extra></extra>",
             ),
             _empty_line_trace(
-                name="On Order",
+                name="On order",
                 line=_plot_line(colors["ats"], dash="dot"),
                 marker=_plot_marker(
                     colors["ats"],
@@ -480,13 +482,13 @@ def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str
         uirevision=f"lesson-2:{theme}",
         meta=_figure_meta("lesson-2", theme),
     )
-    fig.update_traces(x=days, selector={"name": "On Hand"})
-    fig.update_traces(y=[point.total_on_hand for point in history], selector={"name": "On Hand"})
-    fig.update_traces(x=days, selector={"name": "On Order"})
+    fig.update_traces(x=days, selector={"name": "On hand"})
+    fig.update_traces(y=[point.total_on_hand for point in history], selector={"name": "On hand"})
+    fig.update_traces(x=days, selector={"name": "On order"})
     fig.update_traces(
         y=[point.total_on_order for point in history],
         opacity=0.74,
-        selector={"name": "On Order"},
+        selector={"name": "On order"},
     )
     fig.update_traces(x=days, selector={"name": "PNA"})
     fig.update_traces(
@@ -626,7 +628,7 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
                 hovertemplate=hover,
             ),
             _empty_marker_trace(
-                name="Available to Sell",
+                name=_ATS_TRACE,
                 marker=_plot_marker(
                     colors["ats"],
                     _PLOT_MARKER_SIZE_REM["signal_ats"],
@@ -634,17 +636,22 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
                 ),
                 hovertemplate=(
                     "Item %{x}<br>%{customdata:.1f} days to stockout"
-                    "<extra>Available to Sell</extra>"
+                    "<extra>Available to sell</extra>"
                 ),
                 customdata=[],
             ),
             _empty_marker_trace(
                 name="0 PNA",
-                marker=_plot_marker(colors["zero"], _PLOT_MARKER_SIZE_REM["signal_zero"]),
+                marker=_plot_marker(
+                    colors["zero"],
+                    _PLOT_MARKER_SIZE_REM["signal"],
+                    symbol="line-ew-open",
+                    line={"color": colors["zero"], "width": 2},
+                ),
                 hovertemplate=hover,
             ),
             _empty_marker_trace(
-                name="Stockout Today",
+                name="Stockout today",
                 marker=_plot_marker(
                     colors["zero"],
                     _PLOT_MARKER_SIZE_REM["signal_stockout"],
@@ -682,28 +689,28 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
         y=proposed_rows["pro_pna_days_frm_op"].tolist() if not proposed_rows.empty else [],
         selector={"name": "PNA + SOQ"},
     )
-    fig.update_traces(x=item_numbers, selector={"name": "Available to Sell"})
-    fig.update_traces(y=rows["ats_days_frm_op"].tolist(), selector={"name": "Available to Sell"})
+    fig.update_traces(x=item_numbers, selector={"name": _ATS_TRACE})
+    fig.update_traces(y=rows["ats_days_frm_op"].tolist(), selector={"name": _ATS_TRACE})
     fig.update_traces(
         customdata=rows["ats_days_to_stockout"].tolist(),
-        selector={"name": "Available to Sell"},
+        selector={"name": _ATS_TRACE},
     )
     fig.update_traces(x=item_numbers, selector={"name": "0 PNA"})
     fig.update_traces(y=rows["no_pna_days_frm_op"].tolist(), selector={"name": "0 PNA"})
     fig.update_traces(
         x=(stockout_rows["idx"] + 1).tolist() if not stockout_rows.empty else [],
-        selector={"name": "Stockout Today"},
+        selector={"name": "Stockout today"},
     )
     fig.update_traces(
         y=stockout_rows["pna_days_frm_op"].tolist() if not stockout_rows.empty else [],
-        selector={"name": "Stockout Today"},
+        selector={"name": "Stockout today"},
     )
     _apply_signal_guides(
         fig,
         colors,
         lower_label="OP",
         upper_label=(
-            f"LP Override ({effective_review_cycle(state.global_settings)}d)"
+            f"LP override ({effective_review_cycle(state.global_settings)}d)"
             if state.global_settings.review_cycle_override_days is not None
             else "LP"
         ),
@@ -755,7 +762,7 @@ def _exception_signal_figure(
                 hovertemplate=hover,
             ),
             _empty_marker_trace(
-                name="On Hand",
+                name="On hand",
                 marker=_plot_marker(
                     colors["ats"],
                     _PLOT_MARKER_SIZE_REM["signal_ats"],
@@ -788,8 +795,8 @@ def _exception_signal_figure(
     fig.update_traces(y=rows["cp"].tolist(), selector={"name": "Critical Point"})
     fig.update_traces(x=item_numbers, selector={"name": "Surplus Threshold"})
     fig.update_traces(y=rows["surplus_line"].tolist(), selector={"name": "Surplus Threshold"})
-    fig.update_traces(x=item_numbers, selector={"name": "On Hand"})
-    fig.update_traces(y=rows["on_hand"].tolist(), selector={"name": "On Hand"})
+    fig.update_traces(x=item_numbers, selector={"name": "On hand"})
+    fig.update_traces(y=rows["on_hand"].tolist(), selector={"name": "On hand"})
     _apply_single_guide(fig, colors, y=0, label="Zero")
     return _finalize_axes(
         fig,

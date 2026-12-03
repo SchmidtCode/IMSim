@@ -1018,8 +1018,8 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
     current_fill = fill_rate(state)
     if "fill_rate_min" in level.win_conditions:
         target = float(level.win_conditions["fill_rate_min"])
-        current = "n/a" if current_fill is None else f"{current_fill * 100:.1f}%"
-        rows.append(f"Fill rate: {current} / target {target * 100:.1f}%")
+        current = "\u2014" if current_fill is None else f"{current_fill * 100:.1f}%"
+        rows.append(f"Fill rate: {current} (target {target * 100:.1f}%)")
     if level.win_conditions.get("on_hand_zero_close"):
         rows.append(
             "On hand reached zero: "
@@ -1028,7 +1028,7 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
     if "backorder_min" in level.win_conditions:
         target = float(level.win_conditions["backorder_min"])
         backorder_total = sum(item.backorder for item in state.items)
-        rows.append(f"Backorder observed: {backorder_total:.0f} / target {target:.0f}")
+        rows.append(f"Backorder observed: {backorder_total:.0f} (target {target:.0f})")
     if level.win_conditions.get("no_final_stockout"):
         rows.append(
             "Final-day stockout: "
@@ -1040,10 +1040,10 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
         )
     if level.win_conditions.get("close_at_or_above_op"):
         safe_count = sum(1 for item in state.items if item.on_hand >= item.op)
-        rows.append(f"Items closing at/above OP: {safe_count}/{len(state.items)}")
+        rows.append(f"Items closing at or above OP: {safe_count}/{len(state.items)}")
     if level.win_conditions.get("close_pna_at_or_above_op"):
         safe_count = sum(1 for item in state.items if item.pna >= item.op)
-        rows.append(f"Close with PNA at/above OP: {safe_count}/{len(state.items)}")
+        rows.append(f"Close with PNA at or above OP: {safe_count}/{len(state.items)}")
     if "guided_order_below_op_min" in level.win_conditions:
         needed = int(level.win_conditions["guided_order_below_op_min"])
         rows.append(
@@ -1065,7 +1065,7 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
     if "on_order_min" in level.win_conditions:
         target = float(level.win_conditions["on_order_min"])
         on_order_total = sum(sum(receipt.qty for receipt in item.pipeline) for item in state.items)
-        rows.append(f"On-order inventory: {on_order_total:.0f} / target {target:.0f}")
+        rows.append(f"On-order inventory: {on_order_total:.0f} (target {target:.0f})")
     if "manual_custom_order_min" in level.win_conditions:
         needed = int(level.win_conditions["manual_custom_order_min"])
         rows.append(f"Manual custom orders used: {state.training.custom_orders_placed}/{needed}")
@@ -1079,21 +1079,21 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
         ceiling = float(level.win_conditions["avg_inventory_value_max"])
         rows.append(
             f"Avg inventory value: {format_money(average_inventory_value(state))} "
-            f"/ cap {format_money(ceiling)}"
+            f"(cap {format_money(ceiling)})"
         )
     if "after_overhead_min" in level.win_conditions:
         current_after = after_overhead_pct(state)
         target = float(level.win_conditions["after_overhead_min"])
-        current = "n/a" if current_after is None else f"{current_after * 100:.1f}%"
-        rows.append(f"After-overhead GM: {current} / target {target * 100:.1f}%")
+        current = "\u2014" if current_after is None else f"{current_after * 100:.1f}%"
+        rows.append(f"After-overhead GM: {current} (target {target * 100:.1f}%)")
     if "below_lp_min" in level.win_conditions:
         needed = int(level.win_conditions["below_lp_min"])
         current = sum(1 for item in state.items if item.pna <= item.lp)
-        rows.append(f"Items at/below LP: {current}/{needed}")
+        rows.append(f"Items at or below LP: {current}/{needed}")
     if "critical_item_min" in level.win_conditions:
         needed = int(level.win_conditions["critical_item_min"])
         current = sum(1 for item in state.items if item.pna <= item.cp)
-        rows.append(f"Items at/below critical point: {current}/{needed}")
+        rows.append(f"Items at or below critical point: {current}/{needed}")
     if "surplus_item_min" in level.win_conditions:
         needed = int(level.win_conditions["surplus_item_min"])
         current = sum(1 for item in state.items if item.on_hand >= item.surplus_line)
@@ -1107,7 +1107,7 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
         rows.append(
             "Temporary review cycle override used: "
             + ("yes" if override_used else "not yet")
-            + f" / target {emergency_cycle} days"
+            + f" (target {emergency_cycle} days)"
         )
         rows.append(
             "Bridge PO created with override: "
@@ -1117,7 +1117,7 @@ def _progress_metric_rows(state: SimulationState, level: LevelDefinition) -> tup
         rows.append(
             "Normal review cycle restored: "
             + ("yes" if state.training.emergency_review_cycle_restored else "not yet")
-            + f" / target {normal_cycle} days"
+            + f" (target {normal_cycle} days)"
         )
     return tuple(rows)
 
@@ -1130,7 +1130,7 @@ def evaluate_active_lesson(state: SimulationState) -> LessonEvaluation | None:
     if lesson_elapsed_days(state) < level.day_window:
         remaining = lesson_days_remaining(state)
         title = f"{level.title} in progress"
-        message = f"{remaining} simulated day(s) remaining."
+        message = f"{remaining} simulated {'day' if remaining == 1 else 'days'} remaining."
         return LessonEvaluation(False, None, title, message, rows)
 
     checks: list[bool] = []

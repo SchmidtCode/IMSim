@@ -405,7 +405,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         summary = apply_asq_month_end(state)
         ctx.persist_state(session_id, state)
         return ctx.next_session_revision(session_revision), dbc.Alert(
-            f"ASQ applied on {summary['changed']} item(s).",
+            f"ASQ raised the order point on {summary['changed']} "
+            f"{'item' if summary['changed'] == 1 else 'items'}.",
             color="info",
             duration=4000,
         )

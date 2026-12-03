@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap");
 
 /* Tokens and theme */
 /* Graphite neutrals with a slight green-grey cast and one teal accent.
@@ -23,17 +23,10 @@
   --imsim-space-6: 1.5rem;
   --imsim-space-8: 2rem;
 
-  /* Three radii: controls, panels, dialogs. The older names map onto them. */
+  /* Three radii: controls, panels, dialogs. */
   --imsim-radius-control: 0.375rem;
   --imsim-radius-panel: 0.625rem;
   --imsim-radius-dialog: 0.875rem;
-  --imsim-radius-sm: var(--imsim-radius-control);
-  --imsim-radius-md: var(--imsim-radius-control);
-  --imsim-radius-lg: var(--imsim-radius-control);
-  --imsim-radius-xl: var(--imsim-radius-panel);
-  --imsim-radius-2xl: var(--imsim-radius-panel);
-  --imsim-radius-3xl: var(--imsim-radius-panel);
-  --imsim-radius-4xl: var(--imsim-radius-dialog);
   --imsim-radius-pill: 999rem;
 
   --imsim-ease: cubic-bezier(0.2, 0, 0, 1);
@@ -62,6 +55,8 @@
   --imsim-danger: #a8392f;
   --imsim-secondary: #2b3036;
   --imsim-track: #dfe2df;
+  --imsim-on-accent: #ffffff;
+  --imsim-backdrop: rgba(8, 9, 10, 0.55);
   --imsim-progress: #167264;
   --imsim-goal-bg: rgba(22, 26, 25, 0.05);
   --imsim-goal-text: var(--imsim-ink);
@@ -178,6 +173,28 @@ body {
   --imsim-table-hover: rgba(230, 232, 235, 0.05);
 }
 
+/* Tokens built from other tokens resolve where they are declared. Repeat them
+   here so they pick up the dark values above instead of the :root ones. */
+.theme-dark {
+  --imsim-goal-text: var(--imsim-ink);
+  --imsim-passed-text: var(--imsim-accent-ink);
+  --imsim-goal-track: var(--imsim-track);
+  --imsim-goal-pass: var(--imsim-track);
+  --imsim-focus-ring: 0 0 0 0.125rem var(--imsim-surface), 0 0 0 0.25rem var(--imsim-focus);
+  --imsim-shadow-focus-soft: var(--imsim-focus-ring);
+  --imsim-shadow-focus-strong: var(--imsim-focus-ring);
+  --imsim-graph-bg: var(--imsim-surface);
+  --imsim-session-bg: var(--imsim-surface);
+  --imsim-session-inner-bg: var(--imsim-surface-strong);
+  --imsim-maintenance-bg: var(--imsim-surface);
+  --imsim-upload-bg: var(--imsim-surface-strong);
+}
+
+/* Without this the body stays white under the dark app (overscroll, short pages). */
+html[data-imsim-theme="dark"] body {
+  background-color: var(--imsim-dark-page-bg);
+}
+
 .imsim-shell {
   max-width: var(--imsim-size-shell-max);
 }
@@ -195,10 +212,6 @@ body {
   white-space: nowrap;
 }
 
-.hero-row {
-  align-items: stretch;
-}
-
 .hero-kicker,
 .panel-label,
 .metric-label,
@@ -211,20 +224,17 @@ body {
 .hero-title,
 .panel-title {
   font-family: var(--imsim-font-sans);
-  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
 .hero-title {
-  font-size: clamp(var(--imsim-fs-xl), 3vw, var(--imsim-fs-2xl));
+  font-size: var(--imsim-fs-xl);
   line-height: 1.05;
-  margin-bottom: 0.25rem;
   max-width: none;
 }
 
 .hero-copy {
   color: var(--imsim-muted);
-  font-size: var(--imsim-fs-md);
   line-height: 1.5;
   max-width: 48ch;
   margin: 0.25rem 0 0;
@@ -240,13 +250,6 @@ body {
 
 .hero-actions-wrap {
   display: flex;
-  justify-content: flex-end;
-}
-
-.hero-actions-compact {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
   justify-content: flex-end;
 }
 
@@ -270,15 +273,6 @@ body {
   height: 100%;
 }
 
-.academy-card-content {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  gap: 0.5rem;
-  min-height: 100%;
-  position: relative;
-}
-
 .academy-card-status-block {
   display: flex;
   flex-direction: column;
@@ -286,8 +280,7 @@ body {
 }
 
 .academy-card-header {
-  display: block;
-  min-height: 1.45rem;
+  min-height: 1.5rem;
   min-width: 0;
   padding-right: 7.75rem;
 }
@@ -295,11 +288,6 @@ body {
 .academy-card > .card-body > .button-block,
 .academy-card-status-block + .button-block {
   margin-top: auto !important;
-}
-
-.academy-card-content > .academy-card-formula {
-  margin-bottom: -0.25rem;
-  margin-top: auto;
 }
 
 .academy-card-formula,
@@ -312,7 +300,7 @@ body {
 .academy-card-title {
   font-family: var(--imsim-font-sans);
   font-size: var(--imsim-fs-lg);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.14;
   margin-top: 0.125rem;
 }
@@ -327,27 +315,21 @@ body {
 
 .academy-card-formula,
 .lesson-formula-chip {
-  display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  max-width: 100%;
   min-width: 0;
   margin-top: 0.125rem;
-  padding: 0.5rem 0.5rem;
-  border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-pill);
   background: color-mix(in srgb, var(--imsim-blue) 7%, transparent);
-  overflow-wrap: anywhere;
   white-space: normal;
 }
 
 .review-override-indicator {
   border: 1px solid color-mix(in srgb, var(--imsim-teal) 24%, transparent);
-  border-radius: var(--imsim-radius-sm);
+  border-radius: var(--imsim-radius-control);
   background: color-mix(in srgb, var(--imsim-teal) 8%, transparent);
   color: var(--imsim-teal);
   font-size: var(--imsim-fs-sm);
-  font-weight: 600;
+  font-weight: 500;
   padding: 0.5rem 0.75rem;
 }
 
@@ -357,7 +339,7 @@ body {
 }
 
 .academy-result-alert {
-  border-radius: var(--imsim-radius-xl);
+  border-radius: var(--imsim-radius-panel);
   margin-bottom: 0;
 }
 
@@ -377,8 +359,6 @@ body {
 
 .lesson-objective-headline {
   font-family: var(--imsim-font-sans);
-  font-size: var(--imsim-fs-md);
-  font-weight: 600;
   margin: 0 0 0;
 }
 
@@ -396,23 +376,24 @@ body {
 }
 
 .lesson-intro-backdrop {
-  background: rgba(8, 9, 10, 0.62);
   -webkit-backdrop-filter: blur(var(--imsim-blur-backdrop));
   backdrop-filter: blur(var(--imsim-blur-backdrop));
 }
 
 .lesson-intro-content {
+  --bs-modal-inner-border-radius: calc(var(--imsim-radius-dialog) - 1px);
   background: var(--imsim-surface);
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-4xl);
+  border-radius: var(--imsim-radius-dialog);
   box-shadow: var(--imsim-shadow-modal);
   color: var(--imsim-ink);
 }
 
 .imsim-modal-content {
+  --bs-modal-inner-border-radius: calc(var(--imsim-radius-dialog) - 1px);
   background: var(--imsim-surface-strong);
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-3xl);
+  border-radius: var(--imsim-radius-dialog);
   box-shadow: var(--imsim-shadow-modal);
   color: var(--imsim-ink);
 }
@@ -463,15 +444,12 @@ body {
 }
 
 .lesson-intro-footer {
-  justify-content: flex-start;
   padding: 0 1.25rem 1rem;
 }
 
 .lesson-intro-title {
   font-family: var(--imsim-font-sans);
-  font-size: clamp(var(--imsim-fs-xl), 2.5vw, var(--imsim-fs-2xl));
-  font-weight: 600;
-  letter-spacing: -0.04em;
+  font-size: var(--imsim-fs-xl);
   line-height: 0.98;
   margin: 0.25rem 0 0;
   color: var(--imsim-ink);
@@ -491,8 +469,8 @@ body {
 
 .lesson-intro-grid {
   align-items: stretch;
-  --bs-gutter-x: 0.85rem;
-  --bs-gutter-y: 0.85rem;
+  --bs-gutter-x: var(--imsim-space-3);
+  --bs-gutter-y: var(--imsim-space-3);
 }
 
 .lesson-intro-grid .lesson-copy-list {
@@ -525,7 +503,7 @@ body {
   border-radius: var(--imsim-radius-pill);
   max-width: 100%;
   min-width: 0;
-  min-height: 2.15rem;
+  min-height: 2.25rem;
   padding: 0.5rem 0.75rem;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -545,8 +523,6 @@ body {
 
 .lesson-compact-pill {
   background: color-mix(in srgb, var(--imsim-teal) 5%, transparent);
-  color: var(--imsim-muted);
-  font-size: var(--imsim-fs-xs);
   line-height: 1.4;
 }
 
@@ -602,12 +578,6 @@ body {
   gap: 0.25rem;
 }
 
-.lesson-snapshot-label {
-  color: var(--imsim-ink);
-  font-size: var(--imsim-fs-xs);
-  font-weight: 500;
-}
-
 .lesson-snapshot-disclosure {
   display: grid;
   gap: 0.5rem;
@@ -620,7 +590,7 @@ body {
   gap: 0.75rem;
   justify-content: space-between;
   list-style: none;
-  min-height: 2.15rem;
+  min-height: 2.25rem;
   padding: 0 0;
 }
 
@@ -629,14 +599,14 @@ body {
 }
 
 .lesson-disclosure-summary::after {
-  border-bottom: 0.12rem solid currentColor;
-  border-right: 0.12rem solid currentColor;
+  border-bottom: 0.125rem solid currentColor;
+  border-right: 0.125rem solid currentColor;
   content: "";
-  height: 0.48rem;
+  height: 0.5rem;
   margin-right: 0.25rem;
   transform: rotate(45deg);
   transition: transform 120ms ease;
-  width: 0.48rem;
+  width: 0.5rem;
 }
 
 .lesson-snapshot-disclosure[open] .lesson-disclosure-summary::after {
@@ -658,39 +628,13 @@ body {
   margin-top: 0.25rem;
 }
 
-.reference-panel {
-  display: grid;
-  gap: 0.75rem;
-}
-
-.reference-panel .helper-copy {
-  color: var(--imsim-ink);
-}
-
-.reference-entry-list {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.reference-entry {
-  border-bottom: 1px solid var(--imsim-line);
-  display: grid;
-  gap: 0.25rem;
-  padding-bottom: 0.5rem;
-}
-
-.reference-entry:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-
 /* Structural cards and panels */
 .shell-card,
 .metric-card,
 .footer-card {
   background: var(--imsim-surface);
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-lg);
+  border-radius: var(--imsim-radius-control);
   box-shadow: var(--imsim-shadow);
 }
 
@@ -707,16 +651,9 @@ body {
   width: 100%;
 }
 
-.panel-body-compact {
-  padding: var(--imsim-space-panel-pad-compact);
-}
-
 @supports not (
   (-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))
 ) {
-  .lesson-intro-backdrop {
-    background: rgba(8, 9, 10, 0.82);
-  }
 
   .shell-card,
   .metric-card,
@@ -737,7 +674,7 @@ body {
 .session-primary-block,
 .session-speed-block {
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-xl);
+  border-radius: var(--imsim-radius-panel);
   background: var(--imsim-session-inner-bg);
   padding: 0.75rem 1rem;
 }
@@ -764,23 +701,16 @@ body {
 }
 
 .panel-title {
-  font-size: var(--imsim-fs-lg);
   line-height: 1.15;
-  margin-bottom: 0.75rem;
 }
 
 .panel-title-small {
   font-family: var(--imsim-font-sans);
-  font-size: var(--imsim-fs-md);
-  font-weight: 600;
   line-height: 1.18;
-  margin-bottom: 0.75rem;
 }
 
 .status-value {
   font-family: var(--imsim-font-sans);
-  font-size: var(--imsim-fs-2xl);
-  font-weight: 600;
   margin-top: 0.25rem;
 }
 
@@ -794,23 +724,16 @@ body {
   gap: 0.5rem;
 }
 
-.control-label {
-  color: var(--imsim-muted);
-  font-size: var(--imsim-fs-sm);
-  font-weight: 500;
-}
-
 .control-input {
   width: 100%;
-  min-height: 2.75rem;
   padding: 0.75rem 0.75rem;
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-lg);
+  border-radius: var(--imsim-radius-control);
   background: var(--imsim-control-bg);
   color: var(--imsim-ink);
   caret-color: var(--imsim-ink);
   color-scheme: inherit;
-  box-shadow: inset 0 0.0625rem 0 rgba(255, 255, 255, 0.02);
+  box-shadow: none;
   transition:
     border-color 120ms ease,
     box-shadow 120ms ease,
@@ -833,15 +756,6 @@ body {
 
 .theme-light .control-input {
   color-scheme: light;
-}
-
-.theme-dark .control-input {
-  color-scheme: dark;
-}
-
-.control-input-compact {
-  min-height: 2.6rem;
-  padding: 0.5rem 0.75rem;
 }
 
 .toggle-field {
@@ -869,12 +783,12 @@ body {
 .imsim-toggle-input {
   cursor: pointer;
   flex: 0 0 auto;
-  height: 1.55rem;
+  height: 1.5rem;
   margin-left: 0;
   margin-right: 0;
   margin-top: 0;
-  width: 2.85rem;
-  background-color: rgba(100, 106, 112, 0.18);
+  width: 2.75rem;
+  background-color: var(--imsim-track);
   background-image: none;
   border: 1px solid var(--imsim-line);
   border-radius: var(--imsim-radius-pill);
@@ -886,7 +800,7 @@ body {
   align-items: center;
   color: var(--imsim-ink);
   font-weight: 500;
-  min-height: 1.6rem;
+  min-height: 1.5rem;
 }
 
 .imsim-toggle-input:focus,
@@ -961,7 +875,7 @@ body {
 .button-success {
   background: var(--imsim-teal);
   border-color: var(--imsim-teal);
-  color: #fff;
+  color: var(--imsim-on-accent);
 }
 
 .button-primary:hover:not(:disabled),
@@ -1024,7 +938,7 @@ body {
   border-color: transparent;
   box-shadow: none;
   color: var(--imsim-accent-ink);
-  min-height: auto;
+  min-height: 2rem;
   padding: 0;
   text-decoration: underline;
   text-underline-offset: 0.2em;
@@ -1053,10 +967,10 @@ body {
 .speed-readout {
   display: inline-flex;
   align-items: center;
-  min-height: 2.55rem;
+  min-height: 2.5rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-md);
+  border-radius: var(--imsim-radius-control);
   background-color: var(--imsim-control-bg);
   color: var(--imsim-ink);
   font-family: var(--imsim-font-sans);
@@ -1070,26 +984,12 @@ body {
   padding: 1rem;
 }
 
-.metric-value {
-  font-family: var(--imsim-font-sans);
-  font-size: var(--imsim-fs-xl);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  margin-top: 0.5rem;
-}
-
-.metric-subtitle {
-  color: var(--imsim-muted);
-  margin-top: 0.5rem;
-}
-
 .upload-shell {
   border: 1px dashed
     color-mix(in srgb, var(--imsim-teal) 42%, var(--imsim-line));
-  border-radius: var(--imsim-radius-xl);
+  border-radius: var(--imsim-radius-panel);
   padding: 1.5rem 1rem;
   text-align: center;
-  background: var(--imsim-upload-bg);
   cursor: pointer;
   transition:
     background-color 140ms cubic-bezier(0.23, 1, 0.32, 1),
@@ -1104,7 +1004,7 @@ body {
 
 .preview-card,
 .exception-card {
-  border-radius: var(--imsim-radius-lg);
+  border-radius: var(--imsim-radius-control);
   border: 1px solid var(--imsim-line);
   background: var(--imsim-surface-strong);
   margin-bottom: 0.75rem;
@@ -1112,8 +1012,8 @@ body {
 
 .imsim-ag-grid {
   --ag-font-family: var(--imsim-font-sans);
-  --ag-border-radius: var(--imsim-radius-md);
-  --ag-wrapper-border-radius: var(--imsim-radius-md);
+  --ag-border-radius: var(--imsim-radius-control);
+  --ag-wrapper-border-radius: var(--imsim-radius-control);
   --ag-border-color: var(--imsim-line);
   --ag-row-border-color: var(--imsim-line);
   --ag-header-column-resize-handle-color: transparent;
@@ -1164,7 +1064,7 @@ body {
 .imsim-ag-grid .ag-picker-field-wrapper,
 .imsim-ag-grid .ag-input-field-input,
 .imsim-ag-grid .ag-text-field-input {
-  border-radius: var(--imsim-radius-md);
+  border-radius: var(--imsim-radius-control);
 }
 
 .imsim-ag-grid .ag-root-wrapper {
@@ -1188,18 +1088,12 @@ body {
   color: inherit;
 }
 
-.imsim-ag-grid .ag-header-cell-label,
-.imsim-ag-grid .ag-header-group-cell-label {
-  font-size: var(--imsim-fs-xs);
-  font-weight: 600;
-}
-
 .imsim-ag-grid .ag-cell {
   font-size: var(--imsim-fs-sm);
 }
 
 .imsim-ag-grid .ag-cell.custom-order-qty-cell {
-  font-weight: 600;
+  font-weight: 500;
   background: color-mix(in srgb, var(--imsim-teal) 9%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--imsim-teal) 34%, transparent);
   background: color-mix(in srgb, var(--imsim-blue) 9%, transparent);
@@ -1244,25 +1138,6 @@ body {
   gap: 0.75rem;
 }
 
-.inventory-table {
-  --bs-table-striped-bg: var(--imsim-table-stripe);
-  --bs-table-hover-bg: var(--imsim-table-hover);
-  font-size: var(--imsim-fs-sm);
-  margin-bottom: 0;
-  min-width: var(--imsim-size-table-min);
-}
-
-.inventory-table th,
-.inventory-table td {
-  padding: 0.5rem 0.75rem;
-  white-space: nowrap;
-}
-
-.inventory-table th {
-  color: var(--imsim-muted);
-  font-size: var(--imsim-fs-xs);
-}
-
 .table-scroll-shell {
   overflow-x: auto;
   overflow-y: hidden;
@@ -1270,20 +1145,10 @@ body {
   scrollbar-width: thin;
 }
 
-.custom-order-head,
-.custom-order-row,
-.po-header,
-.po-row {
-  align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--imsim-line);
-}
-
 .footer-card {
   position: fixed;
   right: calc(var(--imsim-space-footer-inset) + env(safe-area-inset-right, 0px));
   bottom: calc(var(--imsim-space-footer-inset) + env(safe-area-inset-bottom, 0px));
-  z-index: 1050;
 }
 
 .footer-card {
@@ -1302,11 +1167,6 @@ body {
   pointer-events: auto;
 }
 
-.footer-restore {
-  display: block;
-  margin: var(--imsim-space-6) 0 0 auto;
-}
-
 .footer-hide {
   background: transparent;
   border: 0;
@@ -1315,7 +1175,6 @@ body {
   margin-top: 0.5rem;
 }
 
-.inline-button-group,
 .modal-actions {
   display: flex;
   gap: 0.5rem;
@@ -1328,7 +1187,7 @@ body {
 
 .maintenance-card {
   margin-bottom: 1.25rem;
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  border: 1px solid color-mix(in srgb, var(--imsim-danger) 20%, transparent);
   background: var(--imsim-maintenance-bg);
 }
 
@@ -1342,7 +1201,7 @@ body {
   .dash-spreadsheet-container
   .dash-spreadsheet-inner
   table {
-  border-radius: var(--imsim-radius-lg);
+  border-radius: var(--imsim-radius-control);
 }
 
 .theme-dark .card,
@@ -1372,10 +1231,6 @@ body {
   color: var(--imsim-muted) !important;
 }
 
-.theme-dark .btn-close {
-  filter: invert(1);
-}
-
 .theme-dark .upload-shell {
   border-color: color-mix(in srgb, var(--imsim-teal) 35%, transparent);
 }
@@ -1385,110 +1240,20 @@ body {
   color: var(--imsim-ink);
   caret-color: var(--imsim-ink);
   color-scheme: dark;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }
 
 .theme-dark .speed-readout,
 .theme-dark #sim-speed-readout {
-  background-color: #1f2226;
-  border-color: rgba(230, 232, 235, 0.16);
-  color: #e7e9ec;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  background-color: var(--imsim-surface-strong);
 }
 
 .theme-dark .imsim-toggle-input {
-  background-color: rgba(230, 232, 235, 0.12);
-  border-color: rgba(230, 232, 235, 0.2);
+  border-color: var(--imsim-line-strong);
 }
 
 .theme-dark .imsim-toggle-input:checked {
   background-color: color-mix(in srgb, var(--imsim-teal) 18%, transparent);
   border-color: color-mix(in srgb, var(--imsim-teal) 32%, transparent);
-}
-
-.theme-dark .rc-slider-mark-text {
-  color: var(--imsim-muted);
-}
-
-/* Sliders and chart surfaces */
-.rc-slider-rail {
-  background-color: rgba(100, 106, 112, 0.22);
-  height: var(--imsim-slider-rail-size);
-}
-
-.rc-slider-track {
-  background-color: var(--imsim-blue);
-  height: var(--imsim-slider-rail-size);
-}
-
-.rc-slider-handle {
-  background-color: var(--imsim-surface-strong);
-  border: var(--imsim-border-strong) solid var(--imsim-blue);
-  box-shadow: var(--imsim-shadow-focus-slider);
-  height: var(--imsim-slider-handle-size);
-  margin-top: var(--imsim-slider-handle-offset);
-  opacity: 1;
-  width: var(--imsim-slider-handle-size);
-}
-
-.rc-slider-handle:focus-visible {
-  box-shadow: var(--imsim-shadow-focus-strong);
-}
-
-.rc-slider-tooltip,
-.rc-tooltip {
-  opacity: 1;
-}
-
-.rc-slider-tooltip .rc-slider-tooltip-inner,
-.rc-tooltip .rc-tooltip-inner {
-  background-color: #1f2226;
-  border: 1px solid rgba(230, 232, 235, 0.2);
-  border-radius: var(--imsim-radius-sm);
-  box-shadow: var(--imsim-shadow-float);
-  color: #e7e9ec;
-  font-family: var(--imsim-font-sans);
-  font-size: var(--imsim-fs-md);
-  font-weight: 500;
-}
-
-.rc-slider-tooltip .rc-slider-tooltip-arrow,
-.rc-tooltip .rc-tooltip-arrow {
-  border-top-color: #1f2226 !important;
-}
-
-.rc-slider-tooltip input,
-.rc-tooltip input {
-  background: #1f2226 !important;
-  border: 1px solid rgba(230, 232, 235, 0.2) !important;
-  color: #e7e9ec !important;
-  box-shadow: none !important;
-}
-
-.theme-dark .rc-slider-rail {
-  background-color: rgba(230, 232, 235, 0.18);
-}
-
-.theme-dark .rc-slider-track {
-  background-color: #4fb3a5;
-}
-
-.theme-dark .rc-slider-handle {
-  background-color: #1f2226;
-  border-color: #4fb3a5;
-  box-shadow: var(--imsim-shadow-focus-slider-dark);
-}
-
-.theme-dark .rc-slider-tooltip .rc-slider-tooltip-inner,
-.theme-dark .rc-tooltip .rc-tooltip-inner {
-  background-color: #1f2226 !important;
-  border-color: rgba(230, 232, 235, 0.2);
-  color: #e7e9ec !important;
-  box-shadow: var(--imsim-shadow-float);
-}
-
-.js-plotly-plot .plotly .main-svg {
-  border-radius: var(--imsim-radius-2xl);
 }
 
 .inventory-graph {
@@ -1522,7 +1287,7 @@ body {
 .dashboard-shell #graph-panel .svg-container {
   height: 100% !important;
   min-height: inherit;
-  overflow: visible !important;
+  overflow: visible;
 }
 
 .dashboard-shell.lesson-dashboard {
@@ -1558,14 +1323,14 @@ body {
 .dashboard-shell.simulator-layout .dashboard-main-layout,
 .dashboard-shell.simulator-layout .dashboard-insights-row,
 .dashboard-shell.simulator-layout .dashboard-detail-row {
-  --bs-gutter-x: 0.85rem;
-  --bs-gutter-y: 0.85rem;
+  --bs-gutter-x: var(--imsim-space-3);
+  --bs-gutter-y: var(--imsim-space-3);
 }
 
 .dashboard-shell.simulator-layout .dashboard-main-layout,
 .dashboard-shell.simulator-layout .dashboard-insights-row,
 .dashboard-shell.simulator-layout .dashboard-detail-row {
-  margin: 0 !important;
+  margin: 0;
 }
 
 .dashboard-shell.simulator-layout #actions-panel > .card,
@@ -1598,11 +1363,11 @@ body {
 
 .dashboard-shell #actions-panel .button-block {
   justify-content: flex-start;
-  min-height: 2.55rem;
+  min-height: 2.5rem;
 }
 
 .dashboard-shell #guided-po-wrap .button-block {
-  min-height: 2.85rem;
+  min-height: 2.75rem;
 }
 
 .dashboard-shell #update-params-conf:empty,
@@ -1614,13 +1379,13 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard .experience-banner-card {
-  margin-bottom: var(--imsim-lesson-gap) !important;
+  margin-bottom: 0;
 }
 
 .dashboard-shell.lesson-dashboard #kpi-strip,
 .dashboard-shell.lesson-dashboard .dashboard-kpi-strip {
-  margin-top: 0 !important;
-  margin-bottom: var(--imsim-lesson-gap);
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 .dashboard-shell.lesson-dashboard .experience-banner-card .card-body {
@@ -1628,7 +1393,7 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard .hero-title {
-  font-size: clamp(var(--imsim-fs-lg), 1.8vw, var(--imsim-fs-xl));
+  font-size: var(--imsim-fs-xl);
   line-height: 1;
   margin-bottom: 0.25rem;
 }
@@ -1641,7 +1406,7 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard .hero-actions .imsim-button {
-  min-height: 2.45rem;
+  min-height: 2.5rem;
   padding: 0.5rem 1rem;
 }
 
@@ -1650,20 +1415,18 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard .lesson-compact-summary {
-  margin-top: 0.5rem !important;
+  margin-top: 0.5rem;
 }
 
 .dashboard-shell.lesson-dashboard .dashboard-main-layout {
   --bs-gutter-x: var(--imsim-lesson-gap);
   --bs-gutter-y: var(--imsim-lesson-gap);
-  margin: 0 !important;
+  margin: 0;
   min-height: 0;
 }
 
-.dashboard-shell.lesson-dashboard .session-card.mt-3,
 .dashboard-shell.lesson-dashboard .control-label.mt-3,
-.dashboard-shell.lesson-dashboard #asq-apply-feedback.mt-3,
-.dashboard-shell.lesson-dashboard #guided-order-feedback.mt-3 {
+.dashboard-shell.lesson-dashboard #asq-apply-feedback.mt-3 {
   margin-top: var(--imsim-lesson-gap) !important;
 }
 
@@ -1688,8 +1451,7 @@ body {
 .dashboard-shell.lesson-dashboard .status-copy,
 .dashboard-shell.lesson-dashboard .control-label,
 .dashboard-shell.lesson-dashboard .speed-readout,
-.dashboard-shell.lesson-dashboard .list-group-item,
-.dashboard-shell.lesson-dashboard .inventory-table {
+.dashboard-shell.lesson-dashboard .list-group-item {
   font-size: var(--imsim-fs-sm);
 }
 
@@ -1718,10 +1480,6 @@ body {
 .dashboard-shell.lesson-dashboard #service-panel .lesson-service-table th,
 .dashboard-shell.lesson-dashboard #service-panel .lesson-service-table td {
   padding: 0.5rem 0.5rem;
-}
-
-.dashboard-shell.lesson-dashboard #service-panel .lesson-snapshot-label {
-  font-size: var(--imsim-fs-xs);
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-18
@@ -1759,15 +1517,6 @@ body {
   #service-panel
   .lesson-snapshot-block {
   min-width: 0;
-}
-
-.dashboard-shell.lesson-dashboard .inventory-table {
-  min-width: 0;
-}
-
-.dashboard-shell.lesson-dashboard .inventory-table th,
-.dashboard-shell.lesson-dashboard .inventory-table td {
-  padding: 0.75rem 0.75rem;
 }
 
 .dashboard-shell.lesson-dashboard #inventory-graph {
@@ -1827,7 +1576,7 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-2 .hero-title {
-  font-size: clamp(var(--imsim-fs-lg), 1.6vw, var(--imsim-fs-xl));
+  font-size: var(--imsim-fs-xl);
   margin-bottom: 0.125rem;
 }
 
@@ -1844,7 +1593,7 @@ body {
 
 .dashboard-shell.lesson-dashboard.lesson-level-2 .lesson-compact-chip,
 .dashboard-shell.lesson-dashboard.lesson-level-2 .lesson-compact-pill {
-  min-height: 1.95rem;
+  min-height: 2rem;
   padding: 0.25rem 0.75rem;
   font-size: var(--imsim-fs-xs);
 }
@@ -1942,15 +1691,15 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-2 #inventory-table-grid {
-  min-height: 5rem !important;
+  min-height: 5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-2
   #inventory-table-grid
   > div
   > .ag-root-wrapper.ag-layout-auto-height {
-  height: 5rem !important;
-  min-height: 5rem !important;
+  height: 5rem;
+  min-height: 5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-2 #graph-panel > .card {
@@ -1983,15 +1732,15 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-3 #inventory-table-grid {
-  min-height: 5rem !important;
+  min-height: 5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-3
   #inventory-table-grid
   > div
   > .ag-root-wrapper.ag-layout-auto-height {
-  height: 5rem !important;
-  min-height: 5rem !important;
+  height: 5rem;
+  min-height: 5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-3 #graph-panel > .card {
@@ -2016,20 +1765,20 @@ body {
 .dashboard-shell.lesson-dashboard.lesson-level-5
   #inventory-table-grid
   .ag-body-viewport.ag-layout-auto-height {
-  height: var(--imsim-size-lesson-grid-body-compact) !important;
-  max-height: var(--imsim-size-lesson-grid-body-compact) !important;
+  height: var(--imsim-size-lesson-grid-body-compact);
+  max-height: var(--imsim-size-lesson-grid-body-compact);
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-6 #inventory-table-grid {
-  min-height: 5rem !important;
+  min-height: 5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-6
   #inventory-table-grid
   > div
   > .ag-root-wrapper.ag-layout-auto-height {
-  height: 5rem !important;
-  min-height: 5rem !important;
+  height: 5rem;
+  min-height: 5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-6 #graph-panel > .card {
@@ -2049,15 +1798,15 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-7 #inventory-table-grid {
-  min-height: 7.5rem !important;
+  min-height: 7.5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-7
   #inventory-table-grid
   > div
   > .ag-root-wrapper.ag-layout-auto-height {
-  height: 7.5rem !important;
-  min-height: 7.5rem !important;
+  height: 7.5rem;
+  min-height: 7.5rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-7 #graph-panel > .card {
@@ -2125,9 +1874,9 @@ body {
 .dashboard-shell.lesson-dashboard.lesson-level-9
   #inventory-table-grid
   .ag-body-viewport.ag-layout-auto-height {
-  height: 4.75rem !important;
-  max-height: 4.75rem !important;
-  min-height: 4.75rem !important;
+  height: 4.75rem;
+  max-height: 4.75rem;
+  min-height: 4.75rem;
 }
 
 .dashboard-shell.lesson-dashboard:is(.lesson-level-13, .lesson-level-17)
@@ -2171,7 +1920,7 @@ body {
   .dashboard-shell.simulator-dashboard .dashboard-main-column {
     width: auto !important;
     max-width: none !important;
-    flex: unset !important;
+    flex: unset;
     padding-left: 0;
     padding-right: 0;
     min-height: 0;
@@ -2216,7 +1965,7 @@ body {
     gap: var(--imsim-lesson-gap);
     width: 100%;
     align-items: stretch;
-    margin-bottom: var(--imsim-lesson-gap) !important;
+    margin-bottom: 0;
   }
 
   .dashboard-shell.lesson-dashboard .dashboard-insights-row > [id],
@@ -2234,8 +1983,8 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-layout-workspace-certification
     .dashboard-detail-row
     > [id] {
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     padding: 0;
   }
 
@@ -2283,25 +2032,11 @@ body {
 
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-main-layout {
     display: grid;
-    grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto;
-    grid-template-areas:
-      "actions graph"
-      "session graph"
-      ". inventory"
-      ". service";
     gap: var(--imsim-lesson-gap);
     align-items: start;
     align-content: start;
     height: auto;
     padding-bottom: 1rem;
-  }
-
-  .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-rail-column,
-  .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-main-column,
-  .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-insights-row,
-  .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-detail-row {
-    display: contents;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-2 #actions-panel,
@@ -2310,32 +2045,14 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-2 #graph-panel,
   .dashboard-shell.lesson-dashboard.lesson-level-2 #inventory-panel {
     padding: 0;
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     min-width: 0;
-    flex: 0 0 auto !important;
+    flex: 0 0 auto;
     display: flex;
   }
 
-  .dashboard-shell.lesson-dashboard.lesson-level-2 #actions-panel {
-    grid-area: actions;
-  }
-
-  .dashboard-shell.lesson-dashboard.lesson-level-2 #service-panel {
-    grid-area: service;
-  }
-
-  .dashboard-shell.lesson-dashboard.lesson-level-2 #session-panel {
-    grid-area: session;
-  }
-
-  .dashboard-shell.lesson-dashboard.lesson-level-2 #graph-panel {
-    grid-area: graph;
-    min-height: 0;
-  }
-
   .dashboard-shell.lesson-dashboard.lesson-level-2 #inventory-panel {
-    grid-area: inventory;
     min-height: 0;
   }
 
@@ -2414,7 +2131,7 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-insights-row,
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-detail-row {
     display: flex;
-    margin: 0 !important;
+    margin: 0;
     width: 100%;
   }
 
@@ -2448,13 +2165,13 @@ body {
   .dashboard-shell.lesson-layout-intro-pna:not(.lesson-level-2)
     .dashboard-detail-row {
     order: 2;
-    margin: 0 !important;
+    margin: 0;
   }
 
   .dashboard-shell.lesson-layout-intro-pna:not(.lesson-level-2)
     .dashboard-insights-row {
     order: 3;
-    margin: 0 !important;
+    margin: 0;
   }
 
   .dashboard-shell.lesson-layout-intro-pna:not(.lesson-level-2)
@@ -2481,7 +2198,7 @@ body {
     > .card {
     width: 100%;
     max-width: none;
-    margin: 0 !important;
+    margin: 0;
     height: auto;
   }
 
@@ -2547,11 +2264,6 @@ body {
   }
 
   .dashboard-shell.lesson-layout-workspace-basic .dashboard-main-layout {
-    grid-template-rows: auto auto auto;
-    grid-template-areas:
-      "actions inventory"
-      "session inventory"
-      ". service";
     padding-bottom: 1rem;
   }
 
@@ -2575,10 +2287,10 @@ body {
   .dashboard-shell.lesson-layout-workspace-signal #service-panel,
   .dashboard-shell.lesson-layout-workspace-signal #inventory-panel {
     padding: 0;
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     min-width: 0;
-    flex: 0 0 auto !important;
+    flex: 0 0 auto;
     display: flex;
   }
 
@@ -2678,13 +2390,13 @@ body {
   .dashboard-shell.lesson-layout-workspace-basic .dashboard-insights-row,
   .dashboard-shell.lesson-layout-workspace-basic .dashboard-detail-row {
     display: flex;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
+    margin-left: 0;
+    margin-right: 0;
     width: 100%;
   }
 
   .dashboard-shell.lesson-layout-workspace-basic .dashboard-insights-row {
-    margin-top: 0 !important;
+    margin-top: 0;
   }
 
   .dashboard-shell.lesson-layout-workspace-basic .dashboard-detail-row {
@@ -2700,18 +2412,6 @@ body {
   .dashboard-shell.lesson-layout-workspace-basic #service-panel,
   .dashboard-shell.lesson-layout-workspace-basic #inventory-panel {
     grid-area: auto;
-  }
-
-  .dashboard-shell.lesson-dashboard.lesson-level-9.lesson-layout-workspace-signal
-    #session-panel
-    .session-card,
-  .dashboard-shell.lesson-dashboard.lesson-level-11.lesson-layout-workspace-basic
-    #session-panel
-    .session-card,
-  .dashboard-shell.lesson-dashboard.lesson-level-17.lesson-layout-workspace-signal
-    #session-panel
-    .session-card {
-    margin-top: 0 !important;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-12.lesson-layout-workspace-signal
@@ -2731,9 +2431,9 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-8.lesson-layout-workspace-basic
     #inventory-table-grid
     .ag-body.ag-layout-auto-height {
-    height: 7rem !important;
-    max-height: 7rem !important;
-    min-height: 7rem !important;
+    height: 7rem;
+    max-height: 7rem;
+    min-height: 7rem;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-9.lesson-layout-workspace-signal
@@ -2772,8 +2472,8 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-9.lesson-layout-workspace-signal
     .dashboard-detail-row {
     display: flex;
-    margin-left: 0 !important;
-    margin-right: 0 !important;
+    margin-left: 0;
+    margin-right: 0;
     width: 100%;
   }
 
@@ -2852,8 +2552,8 @@ body {
 
   .dashboard-shell.lesson-dashboard.lesson-level-17.lesson-layout-workspace-signal
     #service-panel {
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     justify-self: start;
   }
 
@@ -2875,17 +2575,11 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-3 #graph-panel {
     grid-area: auto;
     min-height: 24rem;
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     min-width: 0;
     padding: 0;
     display: flex;
-  }
-
-  .dashboard-shell.lesson-dashboard.lesson-level-3
-    #session-panel
-    .session-card {
-    margin-top: 0 !important;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-3 #graph-panel > .card,
@@ -2946,7 +2640,7 @@ body {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--imsim-lesson-gap);
-    margin-bottom: var(--imsim-lesson-gap) !important;
+    margin-bottom: var(--imsim-lesson-gap);
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-18 .dashboard-insights-row,
@@ -2958,8 +2652,8 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-18 .dashboard-detail-row,
   .dashboard-shell.lesson-dashboard.lesson-level-19 .dashboard-insights-row,
   .dashboard-shell.lesson-dashboard.lesson-level-19 .dashboard-detail-row {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
+    margin-left: 0;
+    margin-right: 0;
     width: 100%;
   }
 
@@ -2996,8 +2690,8 @@ body {
   .dashboard-shell.lesson-layout-workspace-certification #inventory-panel,
   .dashboard-shell.lesson-layout-workspace-certification #exceptions-panel {
     padding: 0;
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     min-width: 0;
     display: flex;
   }
@@ -3021,7 +2715,7 @@ body {
     > .card {
     width: 100%;
     max-width: none;
-    margin: 0 !important;
+    margin: 0;
   }
 
   .dashboard-shell.lesson-layout-workspace-advanced #inventory-panel .card-body,
@@ -3252,14 +2946,14 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-1 #session-panel,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #graph-panel {
     padding: 0;
-    width: 100% !important;
-    max-width: none !important;
+    width: 100%;
+    max-width: none;
     min-width: 0;
-    flex: 0 0 auto !important;
+    flex: 0 0 auto;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel {
-    margin-top: 0 !important;
+    margin-top: 0;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel {
@@ -3306,12 +3000,6 @@ body {
     min-height: var(--imsim-size-lesson-trend-graph-min);
   }
 
-  .dashboard-shell.lesson-dashboard.lesson-level-1
-    #session-panel
-    .session-card {
-    margin-top: 0 !important;
-  }
-
   .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel .card-body,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #session-panel .card-body {
     padding: 0.75rem 0.75rem;
@@ -3350,7 +3038,7 @@ body {
     #session-panel
     .speed-readout {
     margin-bottom: 0.25rem;
-    min-height: 2.2rem;
+    min-height: 2.25rem;
     padding: 0.5rem 0.75rem;
   }
 
@@ -3390,7 +3078,7 @@ body {
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-main-layout,
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-insights-row,
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-detail-row {
-    margin: 0 !important;
+    margin: 0;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-2 .dashboard-rail-column,
@@ -3404,8 +3092,8 @@ body {
 
   .dashboard-shell.lesson-dashboard.lesson-level-2 #graph-panel > .card {
     border-bottom-color: var(--imsim-line);
-    border-bottom-left-radius: var(--imsim-radius-3xl);
-    border-bottom-right-radius: var(--imsim-radius-3xl);
+    border-bottom-left-radius: var(--imsim-radius-panel);
+    border-bottom-right-radius: var(--imsim-radius-panel);
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-2 #inventory-panel {
@@ -3414,8 +3102,8 @@ body {
 
   .dashboard-shell.lesson-dashboard.lesson-level-2 #inventory-panel > .card {
     border-top: 1px solid var(--imsim-line);
-    border-top-left-radius: var(--imsim-radius-3xl);
-    border-top-right-radius: var(--imsim-radius-3xl);
+    border-top-left-radius: var(--imsim-radius-panel);
+    border-top-right-radius: var(--imsim-radius-panel);
   }
 
   .lesson-compact-summary {
@@ -3542,38 +3230,25 @@ body {
   .hero-actions-compact {
     justify-content: flex-start;
   }
-
-  .session-card-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-}
-
-@media (max-width: 767.98px) {
-  .footer-restore {
-    position: static;
-    display: block;
-    margin: var(--imsim-space-footer-inset) 0 0 auto;
-  }
 }
 
 @media (max-width: 575.98px) {
   .imsim-shell {
     max-width: 100vw;
     overflow-x: hidden;
-    padding-left: 0.75rem !important;
-    padding-right: 0.75rem !important;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
     width: 100%;
   }
 
   .imsim-shell .row {
-    margin-left: 0 !important;
-    margin-right: 0 !important;
+    margin-left: 0;
+    margin-right: 0;
   }
 
   .imsim-shell .row > * {
-    padding-left: 0 !important;
-    padding-right: 0 !important;
+    padding-left: 0;
+    padding-right: 0;
   }
 
   .imsim-shell *,
@@ -3597,7 +3272,6 @@ body {
 
   .academy-shell,
   .academy-card,
-  .metric-card,
   .dashboard-shell .shell-card {
     max-width: calc(100vw - 1.5rem) !important;
     width: calc(100vw - 1.5rem) !important;
@@ -3608,15 +3282,14 @@ body {
   }
 
   .hero-actions-compact {
-    display: grid;
     grid-template-columns: 1fr;
-    max-width: calc(100vw - 3.5rem) !important;
-    width: calc(100vw - 3.5rem) !important;
+    max-width: calc(100vw - 3.5rem);
+    width: calc(100vw - 3.5rem);
   }
 
   .hero-actions .imsim-button {
-    max-width: calc(100vw - 3.5rem) !important;
-    width: calc(100vw - 3.5rem) !important;
+    max-width: calc(100vw - 3.5rem);
+    width: calc(100vw - 3.5rem);
   }
 
   .hero-copy {
@@ -3630,17 +3303,15 @@ body {
   }
 
   .academy-card-copy {
-    max-width: calc(100vw - 3.5rem) !important;
+    max-width: calc(100vw - 3.5rem);
     min-height: 0;
-    width: calc(100vw - 3.5rem) !important;
+    width: calc(100vw - 3.5rem);
   }
 
   .academy-card-formula,
   .lesson-formula-chip {
-    display: block !important;
-    border-radius: var(--imsim-radius-lg);
-    max-width: 100%;
-    white-space: normal !important;
+    display: block;
+    white-space: normal;
     width: 100%;
   }
 }
@@ -3655,7 +3326,7 @@ body {
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-18 .dashboard-insights-row {
-  margin-top: var(--imsim-lesson-gap) !important;
+  margin-top: var(--imsim-lesson-gap);
   order: 3;
 }
 
@@ -3678,12 +3349,12 @@ body {
 
 .dashboard-shell.lesson-dashboard.lesson-level-19 .dashboard-insights-row {
   display: contents;
-  margin: 0 !important;
+  margin: 0;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-19 .dashboard-detail-row {
   grid-area: detail;
-  margin: 0 !important;
+  margin: 0;
   width: 100%;
 }
 
@@ -3782,14 +3453,14 @@ body {
 
   #dashboard-shell.lesson-dashboard #graph-panel > .card {
     border-bottom-color: var(--imsim-line);
-    border-bottom-left-radius: var(--imsim-radius-3xl);
-    border-bottom-right-radius: var(--imsim-radius-3xl);
+    border-bottom-left-radius: var(--imsim-radius-panel);
+    border-bottom-right-radius: var(--imsim-radius-panel);
   }
 
   #dashboard-shell.lesson-dashboard #inventory-panel > .card {
     border-top: 1px solid var(--imsim-line);
-    border-top-left-radius: var(--imsim-radius-3xl);
-    border-top-right-radius: var(--imsim-radius-3xl);
+    border-top-left-radius: var(--imsim-radius-panel);
+    border-top-right-radius: var(--imsim-radius-panel);
   }
 }
 
@@ -3818,22 +3489,8 @@ body {
   }
 }
 
-/* Academy overview and lesson catalog */
-.academy-overview {
-  margin-block: 0.75rem;
-}
-
 .academy-progress {
-  display: flex;
   align-items: center;
-  gap: 2rem;
-  padding: 0.5rem;
-}
-
-.academy-next {
-  display: grid;
-  gap: 0.5rem;
-  font-size: var(--imsim-fs-lg);
 }
 
 .academy-card-header {
@@ -3848,61 +3505,8 @@ body {
   margin: 0;
 }
 
-.academy-icon {
-  color: var(--imsim-progress);
-  flex: none;
-}
-
-.icon-completed {
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  text-align: center;
-  width: 1.4rem;
-  line-height: 1.15rem;
-  color: var(--imsim-teal);
-}
-
-.icon-locked {
-  position: relative;
-  width: 1.25rem;
-  height: 1rem;
-  margin-top: 0.5rem;
-  border: 2px solid var(--imsim-track);
-  border-radius: 0.2rem;
-}
-
-.icon-locked::before {
-  content: "";
-  position: absolute;
-  width: 70%;
-  height: 0.65rem;
-  left: 15%;
-  bottom: 100%;
-  border: 2px solid var(--imsim-track);
-  border-bottom: 0;
-  border-radius: 1rem 1rem 0 0;
-}
-
-.academy-card-content > .academy-card-formula {
-  margin: 0.25rem 0;
-  background: transparent;
-}
-
-.academy-card-content > button {
-  margin-top: auto;
-}
-
 .academy-shell .hero-actions-compact {
-  display: grid;
   grid-template-columns: repeat(2, auto);
-  gap: 0.5rem;
-}
-
-.workspace-tools {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  width: 100%;
 }
 
 .hero-formula {
@@ -3934,18 +3538,7 @@ body {
 }
 
 .reference-tabs .nav-link.active {
-  font-weight: 600;
-}
-
-.reference-panel {
-  padding: 1rem;
-  border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-sm);
-}
-
-.reference-entry {
-  border: 0;
-  padding: 0;
+  font-weight: 500;
 }
 
 .lesson-intro-header {
@@ -3970,11 +3563,6 @@ body {
 }
 
 .simulator-metrics .metric-label {
-  color: var(--imsim-ink);
-  font-family: var(--imsim-font-sans);
-  font-size: clamp(var(--imsim-fs-lg), 1.25vw, var(--imsim-fs-lg));
-  font-weight: 600;
-  line-height: 1.2;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -3985,7 +3573,6 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 0.75rem;
 }
 
 .fill-gauge {
@@ -4043,20 +3630,6 @@ body {
   display: none;
 }
 
-.simulator-layout #session-panel .session-card {
-  margin-top: 0 !important;
-}
-
-.lesson-compact-inline .lesson-compact-pill {
-  background: var(--imsim-goal-bg);
-  color: var(--imsim-goal-text);
-}
-
-.lesson-compact-inline.goals-met .lesson-compact-pill {
-  background: var(--imsim-passed-bg);
-  color: var(--imsim-passed-text);
-}
-
 @media (min-width: 1200px) {
   .simulator-layout #session-panel {
     order: -1;
@@ -4098,7 +3671,6 @@ body {
 
   .academy-progress {
     flex-direction: column;
-    gap: 0.75rem;
     text-align: center;
   }
 
@@ -4112,8 +3684,8 @@ body {
   }
 
   .hero-actions.hero-actions-compact .imsim-button {
-    width: 100% !important;
-    max-width: 100% !important;
+    width: 100%;
+    max-width: 100%;
   }
 
   .workspace-tools, #lesson-return-wrap, #simulator-shell {
@@ -4125,7 +3697,7 @@ body {
   }
 
   .simulator-metrics .metric-card {
-    width: 100% !important;
+    width: 100%;
   }
 
 }
@@ -4140,10 +3712,6 @@ body {
   padding: var(--imsim-space-panel-pad);
 }
 
-.simulator-dashboard .status-value {
-  font-size: var(--imsim-fs-xl);
-}
-
 .fill-toggle {
   display: inline-flex;
   align-self: flex-start;
@@ -4151,7 +3719,7 @@ body {
   gap: 0.125rem;
   padding: 0.25rem;
   border: 1px solid var(--imsim-line);
-  border-radius: var(--imsim-radius-pill);
+  border-radius: var(--imsim-radius-control);
   background: var(--imsim-control-bg);
 }
 
@@ -4162,7 +3730,7 @@ body {
   cursor: pointer;
   color: var(--imsim-ink);
   padding: 0.5rem 0.75rem;
-  border-radius: var(--imsim-radius-pill);
+  border-radius: calc(var(--imsim-radius-control) - 0.125rem);
   font-size: var(--imsim-fs-sm);
   font-weight: 500;
 }
@@ -4234,28 +3802,32 @@ body {
 
 }
 
-.imsim-shell:has(.next-lesson:not([hidden])) .footer-restore {
-  position: static;
-  display: block;
-  margin: 1rem 0 0 auto;
-}
-/* Lessons show the day/objectives and speed blocks as standalone cards rather
-   than nesting them in a session card. The simulator keeps one combined card. */
+/* Lessons: day, objectives and speed share one panel, split by a rule, so the
+   rail is two panels (operations, session) rather than a stack of three. */
 #dashboard-shell.lesson-dashboard #session-panel > .session-card {
-  background: transparent;
-  border: 0;
+  background: var(--imsim-surface);
+  border: 1px solid var(--imsim-line);
+  border-radius: var(--imsim-radius-panel);
   box-shadow: none;
 }
 #dashboard-shell.lesson-dashboard #session-panel > .session-card > .card-body {
-  padding: 0;
+  padding: var(--imsim-lesson-card-pad);
 }
 
 .lesson-dashboard #session-panel :is(.session-primary-block, .session-speed-block) {
-  background: var(--imsim-surface);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
+.lesson-dashboard #session-panel .session-speed-block {
+  border-top: 1px solid var(--imsim-line);
+  padding-top: var(--imsim-space-4);
 }
 
 #dashboard-shell.lesson-dashboard #session-panel .session-metrics-grid {
-  gap: var(--imsim-lesson-gap);
+  gap: var(--imsim-space-4);
 }
 
 .lesson-level-1 .session-metrics-grid {
@@ -4266,9 +3838,9 @@ body {
   display: none;
 }
 
-.lesson-level-1 .lesson-snapshot-label, .lesson-detail-card .panel-label {
+.lesson-detail-card .panel-label {
   font-size: var(--imsim-fs-md);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: normal;
   text-transform: none;
 }
@@ -4290,6 +3862,15 @@ body {
   --Dash-Fill-Primary-Active: var(--imsim-progress);
 }
 
+/* Dash's default track is a navy tint; use the neutral track in both themes. */
+.sim-speed-slider .dash-slider-track {
+  background: var(--imsim-track);
+}
+
+.sim-speed-slider .dash-slider-thumb {
+  border-color: var(--imsim-surface);
+}
+
 .academy-next-action,
 .sample-download {
   color: var(--imsim-ink);
@@ -4301,7 +3882,6 @@ body {
   justify-self: start;
   background: transparent;
   border: 0;
-  padding: 0.25rem 0;
   text-align: inherit;
 }
 
@@ -4324,7 +3904,7 @@ body {
 
   #dashboard-shell.lesson-dashboard.simulator-layout .experience-banner-card,
   #dashboard-shell.lesson-dashboard.simulator-layout .dashboard-kpi-strip {
-    margin-bottom: 0 !important;
+    margin-bottom: 0;
   }
 
   #dashboard-shell.lesson-dashboard.simulator-layout .dashboard-rail-column {
@@ -4390,7 +3970,7 @@ body {
 }
 
 .hero-title {
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: var(--imsim-space-1);
 }
 
@@ -4417,14 +3997,14 @@ body {
 .panel-title,
 .panel-title-small {
   font-size: var(--imsim-fs-lg);
-  font-weight: 600;
+  font-weight: 500;
   margin-bottom: var(--imsim-space-3);
 }
 
 .status-value,
 .simulator-dashboard .status-value {
   font-size: var(--imsim-fs-xl);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.15;
 }
 
@@ -4532,7 +4112,7 @@ body {
 
 .academy-simulator-panel .academy-card-title {
   font-size: var(--imsim-fs-md);
-  font-weight: 600;
+  font-weight: 500;
   margin: 0;
 }
 
@@ -4808,7 +4388,7 @@ body {
 .imsim-modal-content .modal-title,
 .imsim-modal-content > .modal-header {
   font-size: var(--imsim-fs-lg);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .lesson-intro-footer {
@@ -4817,12 +4397,12 @@ body {
 }
 
 .lesson-intro-title {
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.02em;
 }
 
 .lesson-intro-backdrop {
-  background: rgba(8, 9, 10, 0.55);
+  background: var(--imsim-backdrop);
 }
 
 .control-label {
@@ -4911,4 +4491,432 @@ body {
 /* Locked lessons: the state column already says so; keep the button's slot but hide it. */
 .academy-lesson-row:has(.academy-lesson-state.is-locked) .imsim-button:disabled {
   visibility: hidden;
+}
+
+/* Type: the academy title takes the top step on wide screens only. */
+@media (min-width: 1200px) {
+  .academy-shell .hero-title {
+    font-size: var(--imsim-fs-2xl);
+  }
+}
+
+/* Inline emphasis stays within the two weights. */
+b,
+strong {
+  font-weight: 500;
+}
+
+/* Touch targets: Plotly's toolbar and the grid pager reach 32px. */
+.js-plotly-plot .modebar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+}
+
+.imsim-ag-grid .ag-paging-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: var(--imsim-radius-control);
+}
+
+/* Day and status share one line; the status is a quiet label with a dot. */
+.session-day-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--imsim-space-1) var(--imsim-space-3);
+}
+
+.session-day-row .status-value {
+  margin: 0;
+}
+
+.session-day-row .status-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--imsim-space-2);
+  margin: 0;
+  color: var(--imsim-muted);
+  font-size: var(--imsim-fs-sm);
+}
+
+.session-day-row .status-copy::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Reference: grouped definition lists, term beside definition. */
+.reference-panel {
+  display: grid;
+  gap: var(--imsim-space-6);
+  padding-top: var(--imsim-space-4);
+}
+
+.reference-panel .helper-copy {
+  color: var(--imsim-ink);
+}
+
+.reference-group-title {
+  margin: 0 0 var(--imsim-space-2);
+  color: var(--imsim-muted);
+  font-size: var(--imsim-fs-sm);
+  font-weight: 500;
+}
+
+.reference-entry-list {
+  display: grid;
+  margin: 0;
+}
+
+.reference-entry {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: var(--imsim-space-1) var(--imsim-space-4);
+  padding: var(--imsim-space-2) 0;
+  border-top: 1px solid var(--imsim-line);
+  font-size: var(--imsim-fs-sm);
+}
+
+.reference-entry dt {
+  font-weight: 500;
+}
+
+.reference-entry dd {
+  margin: 0;
+}
+
+@media (max-width: 575.98px) {
+  .reference-entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Import: the expected header row, in order, as a two-column list. */
+.import-column-list {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(4, auto);
+  gap: var(--imsim-space-1) var(--imsim-space-4);
+  margin: 0 0 var(--imsim-space-4);
+  padding-left: var(--imsim-space-6);
+  font-family: var(--imsim-font-mono);
+  font-size: var(--imsim-fs-sm);
+}
+
+.import-column-list li::marker {
+  color: var(--imsim-muted);
+}
+
+/* PO overview: an empty list is one line of text, not a tall blank grid. */
+#po-overview-grid .ag-layout-auto-height .ag-center-cols-viewport,
+#po-overview-grid .ag-layout-auto-height .ag-center-cols-container {
+  min-height: 4.5rem;
+}
+
+/* Nothing to page through: hide "Page 0 of 0". */
+#po-overview-grid:has(.ag-overlay-no-rows-center) .ag-paging-panel {
+  display: none;
+}
+
+/* Simulator on wide screens: the control rail stays in view while the main
+   column scrolls, and scrolls on its own when a disclosure makes it tall. */
+@media (min-width: 1200px) {
+  .dashboard-shell.simulator-dashboard .dashboard-rail-column {
+    position: sticky;
+    top: var(--imsim-space-4);
+    max-height: calc(100dvh - 2 * var(--imsim-space-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+/* KPI band: one panel. Fill rate leads; the other four are supporting figures. */
+.dashboard-kpi-strip .simulator-metrics {
+  gap: 0;
+  background: var(--imsim-surface);
+  border: 1px solid var(--imsim-line);
+  border-radius: var(--imsim-radius-panel);
+  overflow: hidden;
+}
+
+.dashboard-kpi-strip .simulator-metrics > .metric-card {
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--imsim-line);
+  border-radius: 0;
+}
+
+.dashboard-kpi-strip .simulator-metrics > .fill-card {
+  border-left: 0;
+  padding: var(--imsim-space-4);
+}
+
+.dashboard-kpi-strip .simulator-metrics > .metric-card:nth-child(n + 4) {
+  border-top: 1px solid var(--imsim-line);
+}
+
+.dashboard-kpi-strip .simulator-metrics > .metric-card:not(.fill-card) .metric-value {
+  font-size: var(--imsim-fs-lg);
+}
+
+/* Stacked dashboards (below 1200px): lead with the run controls and the chart,
+   then the KPIs, then the working panels. Phone landscape keeps its own layout. */
+@media (max-width: 1199.98px) and (orientation: portrait),
+  (max-width: 1199.98px) and (min-height: 541px) {
+  #dashboard-shell.simulator-dashboard
+    :is(.dashboard-main-layout, .dashboard-rail-column, .dashboard-main-column) {
+    display: contents;
+  }
+
+  #dashboard-shell.simulator-dashboard .experience-banner-card {
+    order: 1;
+  }
+
+  #dashboard-shell.simulator-dashboard #session-panel {
+    order: 2;
+  }
+
+  #dashboard-shell.simulator-dashboard #graph-panel {
+    order: 3;
+  }
+
+  #dashboard-shell.simulator-dashboard .dashboard-kpi-strip {
+    order: 4;
+  }
+
+  #dashboard-shell.simulator-dashboard #actions-panel {
+    order: 5;
+  }
+
+  #dashboard-shell.simulator-dashboard #policy-panel {
+    order: 6;
+  }
+
+  #dashboard-shell.simulator-dashboard .dashboard-insights-row {
+    order: 7;
+  }
+
+  #dashboard-shell.simulator-dashboard .dashboard-detail-row {
+    order: 8;
+  }
+
+  #dashboard-shell.simulator-dashboard .next-lesson {
+    order: 9;
+  }
+}
+
+@media (max-width: 575.98px) {
+  /* Phone KPI band: fill rate across the top, the other four in two columns. */
+  .dashboard-kpi-strip .simulator-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-kpi-strip .simulator-metrics > .fill-card {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    border-bottom: 1px solid var(--imsim-line);
+  }
+
+  .dashboard-kpi-strip .simulator-metrics > .metric-card:nth-child(even) {
+    border-left: 0;
+  }
+
+  .dashboard-kpi-strip .simulator-metrics > .metric-card .card-body {
+    padding: var(--imsim-space-3) var(--imsim-space-4);
+  }
+
+  /* Phone hero: the main action and the way back share the first row;
+     restart and the utilities sit on the second as quiet text buttons. */
+  .hero-actions.hero-actions-compact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--imsim-space-2);
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .hero-actions.hero-actions-compact .imsim-button {
+    width: auto;
+    max-width: 100%;
+  }
+
+  .academy-shell .hero-actions-wrap {
+    justify-content: flex-start;
+  }
+
+  .dashboard-shell .hero-actions-compact > :is(#start-button, #lesson-return-wrap, #simulator-shell) {
+    flex: 1 1 calc(50% - var(--imsim-space-2));
+    min-width: 0;
+  }
+
+  .dashboard-shell .hero-actions-compact > :is(#lesson-return-wrap, #simulator-shell) .imsim-button {
+    width: 100%;
+  }
+
+  .dashboard-shell .hero-actions-compact > #start-button {
+    order: 1;
+  }
+
+  .dashboard-shell .hero-actions-compact > :is(#lesson-return-wrap, #simulator-shell) {
+    order: 2;
+  }
+
+  .dashboard-shell .hero-actions-compact > #reset-button {
+    order: 3;
+    padding-inline: 0;
+  }
+
+  .dashboard-shell .hero-actions-compact > .workspace-tools {
+    display: contents;
+  }
+
+  .dashboard-shell .hero-actions-compact > .workspace-tools > .imsim-button {
+    order: 4;
+  }
+
+  .dashboard-shell .hero-actions-compact > .workspace-tools > .imsim-button:first-child {
+    margin-left: auto;
+  }
+
+  /* Phone lesson path: one line per lesson. Only the next lesson keeps its
+     summary, formula and a full-width Start. */
+  .academy-lesson-row {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--imsim-space-3);
+    row-gap: var(--imsim-space-1);
+  }
+
+  .academy-lesson-row > .academy-lesson-num {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .academy-lesson-row > .academy-lesson-main {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .academy-lesson-row > .academy-lesson-state {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .academy-lesson-row > .imsim-button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    width: auto;
+  }
+
+  .academy-lesson-row:not(:has(> .academy-lesson-state.is-next))
+    :is(.academy-card-copy, .academy-card-formula) {
+    display: none;
+  }
+
+  .academy-lesson-row:has(> .academy-lesson-state.is-locked) > .academy-lesson-state {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .academy-lesson-row:has(> .academy-lesson-state.is-locked) > .imsim-button,
+  .academy-lesson-row > .academy-lesson-state.is-open {
+    display: none;
+  }
+
+  .academy-lesson-row:has(> .academy-lesson-state.is-next) > .academy-card-formula {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .academy-lesson-row:has(> .academy-lesson-state.is-next) > .academy-lesson-state {
+    grid-row: 3;
+  }
+
+  .academy-lesson-row:has(> .academy-lesson-state.is-next) > .imsim-button {
+    grid-column: 2 / -1;
+    grid-row: 4;
+    width: 100%;
+  }
+}
+
+/* Phone grids: the page controls alone, so the pager stays on one line. */
+@media (max-width: 575.98px) {
+  .imsim-ag-grid .ag-paging-row-summary-panel {
+    display: none;
+  }
+}
+
+/* Dashboard rows space their panels with gap, not Bootstrap's top-margin
+   gutter, so stacked panels always sit one --imsim-lesson-gap apart. */
+#dashboard-shell :is(.dashboard-main-layout, .dashboard-insights-row, .dashboard-detail-row) {
+  --bs-gutter-y: 0;
+  row-gap: var(--imsim-lesson-gap);
+}
+
+/* Wide lesson rails stack their panels one gap apart. */
+@media (min-width: 1200px) {
+  .dashboard-shell.lesson-dashboard:is(.lesson-layout-intro-pna, .lesson-layout-workspace-advanced)
+    .dashboard-rail-column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--imsim-lesson-gap);
+  }
+}
+
+/* Tablet: the hero actions drop under the title, so they start where it starts. */
+@media (min-width: 576px) and (max-width: 991.98px) {
+  .hero-actions.hero-actions-compact,
+  .hero-actions-compact .workspace-tools {
+    justify-content: flex-start;
+  }
+}
+
+/* Flattened simulator rows: their columns' gutters line up with the panels around them. */
+@media (min-width: 576px) and (max-width: 1199.98px) and (orientation: portrait),
+  (min-width: 576px) and (max-width: 1199.98px) and (min-height: 541px) {
+  #dashboard-shell.simulator-dashboard :is(.dashboard-insights-row, .dashboard-detail-row) {
+    margin-inline: calc(var(--bs-gutter-x) * -0.5);
+  }
+}
+
+/* A locked simulator reads as a state, like the locked lessons below it. */
+.academy-simulator-panel #academy-simulator-button:disabled {
+  justify-content: flex-start;
+  gap: var(--imsim-space-2);
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--imsim-muted);
+  font-size: var(--imsim-fs-sm);
+  font-weight: 400;
+  opacity: 1;
+  cursor: default;
+}
+
+.academy-simulator-panel #academy-simulator-button:disabled::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--imsim-line-strong);
+}
+
+/* Switches keep their full track; the phone max-width rule must not squeeze them. */
+.toggle-field .imsim-toggle-input {
+  max-width: none;
 }

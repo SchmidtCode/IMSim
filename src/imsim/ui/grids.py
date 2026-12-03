@@ -10,25 +10,24 @@ from ..services.training import active_layout_variant, active_level, visible_col
 # Grids mount inside hidden shells; CSS size measurement can otherwise return zero.
 _GRID_ROW_HEIGHT = 38
 _GRID_HEADER_HEIGHT = 42
+# The pager row under a paginated grid, plus the grid's top and bottom borders.
+_GRID_PAGER_ALLOWANCE = 52
+_SIMULATOR_GRID_MIN_ROWS = 3
 
 
-def _workspace_grid_height(state: SimulationState, *, surface: str) -> str:
+def _inventory_grid_height(state: SimulationState) -> str:
     variant = active_layout_variant(state)
-    if surface == "inventory":
-        return {
-            "workspace_basic": "36rem",
-            "workspace_signal": "32rem",
-            "workspace_advanced": "28rem",
-            "workspace_certification": "26rem",
-            "simulator": "28rem",
-        }.get(variant, "28rem")
+    if variant == "simulator":
+        # Fit the rows there are, up to the cap; past it the pager takes over.
+        rows = max(len(state.items), _SIMULATOR_GRID_MIN_ROWS)
+        fitted = _GRID_HEADER_HEIGHT + rows * _GRID_ROW_HEIGHT + _GRID_PAGER_ALLOWANCE
+        return f"min({fitted}px, 28rem)"
     return {
-        "workspace_basic": "32rem",
-        "workspace_signal": "30rem",
-        "workspace_advanced": "26rem",
+        "workspace_basic": "36rem",
+        "workspace_signal": "32rem",
+        "workspace_advanced": "28rem",
         "workspace_certification": "26rem",
-        "simulator": "26rem",
-    }.get(variant, "26rem")
+    }.get(variant, "28rem")
 
 
 _QTY_FORMAT = {"function": "params.value == null ? '' : d3.format(',.1f')(params.value)"}
@@ -66,12 +65,23 @@ def _grid_theme_class(theme: str) -> str:
     )
 
 
+PO_OVERVIEW_GRID_STYLE = {"width": "100%"}
+
+
 def po_overview_grid_options() -> dict[str, object]:
     return {
         "rowHeight": _GRID_ROW_HEIGHT,
         "headerHeight": _GRID_HEADER_HEIGHT,
         "animateRows": False,
-        "localeText": {"noRowsToShow": "No open purchase orders"},
+        "domLayout": "autoHeight",
+        "pagination": True,
+        "paginationPageSize": 10,
+        "paginationPageSizeSelector": False,
+        "localeText": {
+            "noRowsToShow": (
+                "No open purchase orders. Orders you place show here until they arrive."
+            )
+        },
         "rowSelection": {
             "mode": "multiRow",
             "checkboxes": True,
@@ -146,7 +156,7 @@ def build_po_overview_grid(state: SimulationState, theme: str = "light") -> dag.
         className=_grid_theme_class(theme),
         columnSize="sizeToFit",
         dashGridOptions=po_overview_grid_options(),
-        style={"height": _workspace_grid_height(state, surface="modal"), "width": "100%"},
+        style=PO_OVERVIEW_GRID_STYLE,
     )
 
 
@@ -357,7 +367,7 @@ def build_inventory_table(state: SimulationState, theme: str = "light"):
         "paginationPageSizeSelector": False,
         "animateRows": False,
     }
-    grid_style = {"height": _workspace_grid_height(state, surface="inventory"), "width": "100%"}
+    grid_style = {"height": _inventory_grid_height(state), "width": "100%"}
     if compact_lesson_items:
         default_col_def.update({"sortable": False, "filter": False})
         dash_grid_options = {

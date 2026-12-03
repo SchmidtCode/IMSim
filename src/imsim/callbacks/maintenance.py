@@ -188,9 +188,9 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
         if remaining <= 60:
             return (
                 banner,
-                "Status: Paused (maintenance)",
+                "Paused for maintenance",
                 True,
-                "Disabled for Maintenance",
+                "Paused for maintenance",
                 ctx.button_class("secondary", "button-pill"),
                 True,
             )

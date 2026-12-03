@@ -550,15 +550,15 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         )
         dashboard_class = dashboard_shell_class_name(state)
         status = (
-            "Status: Running"
+            "Running"
             if state.is_initialized
             else (
-                "Status: Lesson complete"
+                "Lesson complete"
                 if state.training.lesson_status == "passed"
                 else (
-                    "Status: Lesson failed"
+                    "Lesson failed"
                     if state.training.lesson_status == "failed"
-                    else ("Status: Ready" if not is_menu else "Status: Academy menu")
+                    else ("Ready" if not is_menu else "Academy menu")
                 )
             )
         )

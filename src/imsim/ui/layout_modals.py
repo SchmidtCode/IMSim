@@ -5,6 +5,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from .components import custom_order_grid_options, custom_order_grid_style, po_overview_grid_options
+from .grids import PO_OVERVIEW_GRID_STYLE
 from .primitives import action_button, modal_actions, number_field, shell_card, work_modal
 
 _MANUAL_ITEM_FIELDS = (
@@ -59,13 +60,29 @@ def _manual_item_card() -> dbc.Card:
     )
 
 
+# Matches the header row of examples/sample-items.csv.
+_IMPORT_COLUMNS = (
+    "Usage Rate",
+    "Lead Time",
+    "Item Cost",
+    "Initial PNA",
+    "Safety Allowance (%)",
+    "Standard Pack",
+    "Hits Per Month",
+)
+
+
 def _import_card() -> dbc.Card:
     return shell_card(
         [
             html.H3("Import items", className="panel-title-small"),
             html.P(
-                "Upload a CSV or Excel file with the same seven columns as the sample.",
+                "Upload a CSV or Excel file with one item per row and these columns:",
                 className="helper-copy",
+            ),
+            html.Ol(
+                [html.Li(column) for column in _IMPORT_COLUMNS],
+                className="import-column-list",
             ),
             dcc.Upload(
                 id="upload-item",
@@ -124,11 +141,12 @@ def _grid_modal(
     grid_id: str,
     options: dict,
     footer_buttons: list[html.Button],
+    style: dict[str, str] | None = None,
 ) -> dbc.Modal:
     return work_modal(
         title,
         component_id,
-        _grid(grid_id, options),
+        _grid(grid_id, options, style=style),
         footer=modal_actions(footer_buttons),
         size="xl",
     )
@@ -184,6 +202,7 @@ def po_overview_modal() -> dbc.Modal:
         component_id="po-overview-modal",
         grid_id="po-overview-grid",
         options=po_overview_grid_options(),
+        style=PO_OVERVIEW_GRID_STYLE,
         footer_buttons=[
             action_button("Cancel selected POs", "po-cancel-button", "quiet-danger", disabled=True),
             action_button("Close", "po-overview-close", "secondary"),

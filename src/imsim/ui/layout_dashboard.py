@@ -236,17 +236,23 @@ def _session_panel() -> html.Div:
                     html.Div(
                         [
                             html.Div(
-                                "Day: 1",
-                                id="day-display",
-                                className="status-value",
+                                [
+                                    html.Div(
+                                        "Day 1",
+                                        id="day-display",
+                                        className="status-value",
+                                    ),
+                                    html.Div(
+                                        "Paused",
+                                        id="sim-status",
+                                        className="status-copy",
+                                        role="status",
+                                    ),
+                                ],
+                                className="session-day-row",
                             ),
                             html.Div(
                                 id="lesson-compact-summary", className="lesson-compact-summary"
-                            ),
-                            html.Div(
-                                "Status: Paused",
-                                id="sim-status",
-                                className="status-copy",
                             ),
                         ],
                         className="session-primary-block",
@@ -281,7 +287,7 @@ def _session_panel() -> html.Div:
             ),
             html.Div(id="asq-apply-feedback", className="mt-3"),
         ],
-        card_class_name="dashboard-panel-card session-card mt-3",
+        card_class_name="dashboard-panel-card session-card",
     )
 
 

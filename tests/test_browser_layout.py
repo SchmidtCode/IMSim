@@ -331,6 +331,74 @@ def test_simulator_service_values_stay_inside_card(browser_page, width):
     assert errors == []
 
 
+@pytest.mark.parametrize("width", [390, 820])
+def test_stacked_simulator_leads_with_run_controls_and_chart(browser_page, width):
+    page, url, errors = browser_page
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(url, wait_until="networkidle")
+    _unlock_academy(page)
+    page.locator("#academy-simulator-button").click()
+    order = page.wait_for_function(
+        """() => {
+            const ids = ['session-panel', 'graph-panel', 'kpi-strip', 'actions-panel',
+                'service-panel', 'inventory-panel'];
+            const tops = ids.map(id => document.getElementById(id)?.getBoundingClientRect());
+            if (tops.some(r => !r || !r.height)) return false;
+            return ids.map((id, i) => [id, Math.round(tops[i].top)]);
+        }"""
+    ).json_value()
+    tops = [top for _, top in order]
+    assert tops == sorted(tops), order
+    assert errors == []
+
+
+def test_phone_academy_rows_stay_compact(browser_page):
+    page, url, errors = browser_page
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.goto(url, wait_until="networkidle")
+    rows = _measure_all(
+        page,
+        "#academy-menu-shell .academy-lesson-row",
+        """rows => rows.map(row => ({
+            next: !!row.querySelector('.academy-lesson-state.is-next'),
+            height: Math.round(row.getBoundingClientRect().height),
+            start: (() => {
+                const button = row.querySelector('.imsim-button');
+                return button && button.getClientRects().length
+                    ? Math.round(button.getBoundingClientRect().width) : 0;
+            })(),
+            width: Math.round(row.getBoundingClientRect().width),
+        }))""",
+    )
+    upcoming = [row for row in rows if row["next"]]
+    later = [row for row in rows if not row["next"]]
+    assert len(upcoming) == 1
+    # The next lesson keeps its Start across the row; locked lessons are one line.
+    assert upcoming[0]["start"] > upcoming[0]["width"] / 2, upcoming
+    assert all(row["start"] == 0 and row["height"] <= 72 for row in later), later
+    assert errors == []
+
+
+def test_simulator_inventory_grid_fits_its_rows(browser_page):
+    page, url, errors = browser_page
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(url, wait_until="networkidle")
+    _unlock_academy(page)
+    page.locator("#academy-simulator-button").click()
+    gap = page.wait_for_function(
+        """() => {
+            const grid = document.getElementById('inventory-table-grid');
+            const rows = [...(grid?.querySelectorAll('.ag-center-cols-container .ag-row') ?? [])];
+            if (!rows.length) return false;
+            const body = grid.querySelector('.ag-body-viewport').getBoundingClientRect();
+            const last = Math.max(...rows.map(r => r.getBoundingClientRect().bottom));
+            return {rows: rows.length, empty: Math.round(body.bottom - last)};
+        }"""
+    ).json_value()
+    assert 0 <= gap["empty"] <= 2, gap
+    assert errors == []
+
+
 @pytest.mark.parametrize("width", [390, 570, 575, 590])
 def test_academy_cards_and_actions_fit_their_containers(browser_page, width):
     page, url, errors = browser_page
@@ -342,6 +410,8 @@ def test_academy_cards_and_actions_fit_their_containers(browser_page, width):
         "#academy-menu-shell .academy-card .imsim-button, "
         "#academy-menu-shell .academy-card-formula",
         """elements => elements.filter(e => {
+            // Compact phone rows hide the formula and Start of lessons that aren't next.
+            if (!e.getClientRects().length) return false;
             const bounds = e.getBoundingClientRect();
             const parent = e.parentElement.getBoundingClientRect();
             return bounds.right > parent.right + 1 || bounds.left < parent.left - 1;
@@ -449,7 +519,7 @@ def test_completed_lesson_opens_next_lesson(browser_page, dash_app, width):
             overlapping_tick.set()
         elif response.is_json:
             data = response.get_json().get("response", {})
-            if data.get("sim-status", {}).get("children") == "Status: Lesson complete":
+            if data.get("sim-status", {}).get("children") == "Lesson complete":
                 completion_delayed.set()
                 overlapping_tick.wait(timeout=5)
         return response
