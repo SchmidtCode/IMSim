@@ -81,6 +81,12 @@ _ASQ_CONTROLS = (
     ),
     ("number", "Period Days", "asq-period-days", {"value": 30, "min_value": 1}),
     (
+        "number",
+        "Days per month",
+        "asq-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
         "toggle",
         "Include transfers in ASQ",
         "asq-include-transfers",
@@ -168,6 +174,49 @@ def _command_rail_panel() -> html.Div:
     )
 
 
+_DAY_BASIS_OVERRIDE_CONTROLS = (
+    (
+        "number",
+        "Daily usage days/month",
+        "daily-usage-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
+        "number",
+        "Lead time demand days/month",
+        "lead-time-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
+        "number",
+        "Review cycle demand days/month",
+        "review-cycle-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+)
+
+
+def _day_basis_controls() -> html.Div:
+    return html.Div(
+        [
+            number_field(
+                "Days per month",
+                "day-basis-input",
+                value=30,
+                min_value=1,
+                step=1,
+                class_name="mb-2",
+            ),
+            html.Div(
+                "Leave an area blank to use the default days per month.",
+                className="helper-copy mb-2",
+            ),
+            *_controls(_DAY_BASIS_OVERRIDE_CONTROLS),
+        ],
+        id="day-basis-shell",
+    )
+
+
 def _auto_po_controls() -> html.Div:
     return html.Div(
         [
@@ -211,6 +260,7 @@ def _policy_panel() -> html.Div:
                 [
                     html.Summary("Global Parameters"),
                     *_controls(_POLICY_CONTROLS),
+                    _day_basis_controls(),
                     _auto_po_controls(),
                     html.Div(id="update-params-conf", className="mt-3"),
                     action_button(

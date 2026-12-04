@@ -14,24 +14,25 @@ def safe_div(numerator: float, denominator: float, default: float = 0.0) -> floa
         return default
 
 
-def _normalized_day_basis(day_basis: float | int | None) -> float:
-    return max(1.0, float(day_basis or 30.0))
+# Every day_basis argument below is days per month, already resolved and
+# validated by GlobalSettings (see its *_day_basis properties). The basis
+# differs by calculation, so callers pass the one for their area.
 
 
-def daily_usage_from_monthly(usage_rate: float, day_basis: float | int) -> float:
-    return safe_div(usage_rate, _normalized_day_basis(day_basis), 0.0)
+def daily_usage_from_monthly(usage_rate: float, day_basis: float) -> float:
+    return usage_rate / day_basis
 
 
-def lead_time_demand(usage_rate: float, lead_time_days: float, day_basis: float | int) -> float:
-    return usage_rate * (lead_time_days / _normalized_day_basis(day_basis))
+def lead_time_demand(usage_rate: float, lead_time_days: float, day_basis: float) -> float:
+    return usage_rate * (lead_time_days / day_basis)
 
 
 def review_cycle_demand(
     usage_rate: float,
     review_cycle_days: float,
-    day_basis: float | int,
+    day_basis: float,
 ) -> float:
-    return usage_rate * (review_cycle_days / _normalized_day_basis(day_basis))
+    return usage_rate * (review_cycle_days / day_basis)
 
 
 def effective_review_cycle(global_settings: GlobalSettings) -> int:
@@ -42,12 +43,12 @@ def safety_stock_qty(
     usage_rate: float,
     lead_time_days: float,
     safety_allowance: float,
-    day_basis: float | int,
+    day_basis: float,
 ) -> float:
     return lead_time_demand(usage_rate, lead_time_days, day_basis) * safety_allowance
 
 
-def critical_point_qty(usage_rate: float, lead_time_days: float, day_basis: float | int) -> float:
+def critical_point_qty(usage_rate: float, lead_time_days: float, day_basis: float) -> float:
     return lead_time_demand(usage_rate, lead_time_days, day_basis)
 
 
@@ -55,7 +56,7 @@ def calculate_op(
     usage_rate: float,
     lead_time_days: float,
     safety_allowance: float,
-    day_basis: float | int = 30,
+    day_basis: float,
 ) -> float:
     return lead_time_demand(usage_rate, lead_time_days, day_basis) + safety_stock_qty(
         usage_rate,
@@ -69,7 +70,7 @@ def calculate_lp(usage_rate: float, global_settings: GlobalSettings, op: float) 
     return op + review_cycle_demand(
         usage_rate,
         effective_review_cycle(global_settings),
-        global_settings.day_basis,
+        global_settings.review_cycle_day_basis,
     )
 
 
@@ -85,7 +86,7 @@ def calculate_oq(eoq: float, usage_rate: float, global_settings: GlobalSettings)
     review_cycle_qty = review_cycle_demand(
         usage_rate,
         effective_review_cycle(global_settings),
-        global_settings.day_basis,
+        global_settings.review_cycle_day_basis,
     )
     annual_cap = usage_rate * 12.0
     return max(review_cycle_qty, min(eoq, annual_cap))
@@ -118,14 +119,6 @@ def calculate_surplus_line(lp: float, oq: float) -> float:
     return lp + oq
 
 
-def calculate_critical_point(
-    usage_rate: float,
-    lead_time_days: float,
-    day_basis: float | int = 30,
-) -> float:
-    return critical_point_qty(usage_rate, lead_time_days, day_basis)
-
-
 def item_on_order(item: InventoryItem) -> float:
     return sum(receipt.qty for receipt in item.pipeline)
 
@@ -136,9 +129,13 @@ def compute_item_pna(item: InventoryItem) -> float:
 
 def update_planning_fields(item: InventoryItem, global_settings: GlobalSettings) -> InventoryItem:
     item.pna = compute_item_pna(item)
-    item.daily_usage_rate = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
+    item.daily_usage_rate = daily_usage_from_monthly(
+        item.usage_rate, global_settings.daily_usage_day_basis
+    )
     item.surplus_line = calculate_surplus_line(item.lp, item.oq)
-    item.cp = critical_point_qty(item.usage_rate, item.lead_time, global_settings.day_basis)
+    item.cp = critical_point_qty(
+        item.usage_rate, item.lead_time, global_settings.lead_time_day_basis
+    )
     item.soq = calculate_soq(item)
     item.proposed_pna = item.pna + item.soq
     item.pna_days = safe_div(item.pna, item.daily_usage_rate, 0.0)
@@ -162,7 +159,7 @@ def ensure_item_physical_defaults(
             item.usage_rate,
             item.lead_time,
             item.safety_allowance,
-            global_settings.day_basis,
+            global_settings.lead_time_day_basis,
         )
     if item.lp <= 0:
         item.lp = calculate_lp(item.usage_rate, global_settings, item.op)
@@ -194,12 +191,14 @@ def create_inventory_item(
         hits_per_month=max(0.01, float(hits_per_month)),
         on_hand=round_to_pack(max(0.0, float(pna)), max(1.0, float(standard_pack))),
     )
-    item.daily_usage_rate = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
+    item.daily_usage_rate = daily_usage_from_monthly(
+        item.usage_rate, global_settings.daily_usage_day_basis
+    )
     item.op = calculate_op(
         item.usage_rate,
         item.lead_time,
         item.safety_allowance,
-        global_settings.day_basis,
+        global_settings.lead_time_day_basis,
     )
     item.lp = calculate_lp(item.usage_rate, global_settings, item.op)
     item.eoq = calculate_eoq(item.usage_rate, item.item_cost, global_settings)

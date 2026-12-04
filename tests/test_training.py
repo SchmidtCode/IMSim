@@ -94,7 +94,7 @@ def test_tick_state_uses_deterministic_training_demand():
     state = build_level_state("level-1")
     item = state.items[0]
     opening_on_hand = item.on_hand
-    daily_usage = item.usage_rate / state.global_settings.day_basis
+    daily_usage = item.usage_rate / state.global_settings.daily_usage_day_basis
     state.is_initialized = True
 
     summary = tick_state(state)

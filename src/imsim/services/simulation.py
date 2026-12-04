@@ -58,12 +58,15 @@ def simulate_sales(avg_sale_qty: float, standard_pack: float) -> int:
 def _daily_demands(item: InventoryItem, state: SimulationState) -> list[float]:
     mode = demand_mode(state)
     if mode == "deterministic":
-        qty = max(0.0, daily_usage_from_monthly(item.usage_rate, state.global_settings.day_basis))
+        qty = max(
+            0.0,
+            daily_usage_from_monthly(item.usage_rate, state.global_settings.daily_usage_day_basis),
+        )
         return [qty] if qty > 0 else []
     hits_per_month = max(0.01, float(item.hits_per_month))
     avg_sale_qty = safe_div(item.usage_rate, hits_per_month, 0.0)
     orders = simulate_daily_hits(
-        daily_usage_from_monthly(hits_per_month, state.global_settings.day_basis)
+        daily_usage_from_monthly(hits_per_month, state.global_settings.daily_usage_day_basis)
     )
     demands: list[float] = []
     for _ in range(orders):

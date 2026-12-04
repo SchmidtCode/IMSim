@@ -18,7 +18,12 @@ def apply_asq_to_item(item: InventoryItem, state: SimulationState, item_index: i
         return False
     hits = int(item.asq_hits_period)
     usage = float(item.asq_usage_period)
-    item.op_base_raw = calculate_op(item.usage_rate, item.lead_time, item.safety_allowance)
+    item.op_base_raw = calculate_op(
+        item.usage_rate,
+        item.lead_time,
+        item.safety_allowance,
+        state.global_settings.asq_day_basis,
+    )
     if hits < asq_settings.min_hits or hits <= 0:
         item.asq_last_value = 0.0
         return False

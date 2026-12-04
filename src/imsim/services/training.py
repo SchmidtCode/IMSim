@@ -87,7 +87,7 @@ FULL_SIMULATOR_COLUMNS = (
 def _settings(
     *,
     review_cycle_days: int = 14,
-    day_basis: int = 30,
+    day_basis: float = 30.0,
     replenishment_cost: float = 8.0,
     carrying_cost_rate: float = 0.18,
     stockout_penalty: float = 5.0,
