@@ -9,11 +9,12 @@ from imsim.services.planning import (
     critical_point_qty,
     daily_usage_from_monthly,
     lead_time_demand,
+    project_order_summary,
     review_cycle_demand,
     round_to_pack,
     round_up_to_pack,
     safety_stock_qty,
-    update_gs_related_values,
+    update_settings_related_values,
 )
 from imsim.services.simulation import tick_state
 
@@ -28,17 +29,17 @@ def test_day_basis_defaults_to_30():
 
 
 def test_day_basis_helpers_use_the_configured_basis():
-    settings = GlobalSettings(day_basis=28, r_cycle=14)
+    settings = GlobalSettings(day_basis=28, review_cycle_days=14)
 
     assert daily_usage_from_monthly(56, settings.day_basis) == 2
     assert lead_time_demand(56, 14, settings.day_basis) == 28
-    assert review_cycle_demand(56, settings.r_cycle, settings.day_basis) == 28
+    assert review_cycle_demand(56, settings.review_cycle_days, settings.day_basis) == 28
     assert safety_stock_qty(56, 14, 0.5, settings.day_basis) == 14
     assert critical_point_qty(56, 14, settings.day_basis) == 28
 
 
 def test_soq_and_pna_are_computed_for_new_item():
-    settings = GlobalSettings(r_cycle=14, r_cost=8, k_cost=0.18)
+    settings = GlobalSettings(review_cycle_days=14, replenishment_cost=8, carrying_cost_rate=0.18)
     item = create_inventory_item(
         usage_rate=30,
         lead_time=30,
@@ -56,7 +57,7 @@ def test_soq_and_pna_are_computed_for_new_item():
 
 
 def test_review_cycle_override_recalculates_lp_and_soq_without_changing_default():
-    settings = GlobalSettings(r_cycle=7, r_cost=1, k_cost=0.18)
+    settings = GlobalSettings(review_cycle_days=7, replenishment_cost=1, carrying_cost_rate=0.18)
     item = create_inventory_item(
         usage_rate=60,
         lead_time=14,
@@ -71,11 +72,36 @@ def test_review_cycle_override_recalculates_lp_and_soq_without_changing_default(
     default_oq = item.oq
 
     settings.review_cycle_override_days = 14
-    update_gs_related_values(item, settings)
+    update_settings_related_values(item, settings)
 
-    assert settings.r_cycle == 7
+    assert settings.review_cycle_days == 7
     assert item.lp > default_lp
     assert item.oq > default_oq
+
+
+def test_project_order_summary_previews_without_changing_the_session():
+    settings = GlobalSettings(review_cycle_days=7)
+    item = create_inventory_item(
+        usage_rate=60,
+        lead_time=14,
+        item_cost=20,
+        pna=40,
+        safety_allowance=0.2,
+        standard_pack=5,
+        global_settings=settings,
+        hits_per_month=10,
+    )
+    state = SimulationState(global_settings=settings, items=[item])
+    before = item.to_dict()
+
+    normal = project_order_summary(state, review_cycle_days=7)
+    longer = project_order_summary(state, review_cycle_days=14)
+
+    assert item.to_dict() == before
+    assert settings.review_cycle_days == 7
+    assert longer.total_lp > normal.total_lp
+    assert longer.total_qty >= normal.total_qty
+    assert normal.total_cost == normal.total_qty * item.item_cost
 
 
 def test_surplus_line_uses_oq_not_eoq():
@@ -83,7 +109,7 @@ def test_surplus_line_uses_oq_not_eoq():
 
 
 def test_soq_branch_logic_is_unchanged():
-    settings = GlobalSettings(r_cycle=14, r_cost=8, k_cost=0.18)
+    settings = GlobalSettings(review_cycle_days=14, replenishment_cost=8, carrying_cost_rate=0.18)
     item = create_inventory_item(
         usage_rate=30,
         lead_time=30,
@@ -147,7 +173,7 @@ def test_tick_state_updates_inventory_and_cost_buckets(monkeypatch):
     state.items.append(item)
     state.is_initialized = True
 
-    monkeypatch.setattr("imsim.services.simulation.simulate_daily_hits", lambda _hpm: 1)
+    monkeypatch.setattr("imsim.services.simulation.simulate_daily_hits", lambda _daily_hit_rate: 1)
     monkeypatch.setattr("imsim.services.simulation.simulate_sales", lambda _avg, _pack: 12)
 
     summary = tick_state(state)

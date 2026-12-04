@@ -5,8 +5,9 @@ from collections.abc import Callable
 import dash_bootstrap_components as dbc
 from dash import html
 
+from ..formatting import format_money, format_percent
 from ..models import InventoryItem, SimulationState
-from ..services.planning import format_money, item_on_order
+from ..services.planning import item_on_order
 from ..services.training import (
     active_layout_variant,
     active_level,
@@ -87,10 +88,6 @@ def _lesson_snapshot_disclosure(
     )
 
 
-def _format_pct(value: float | None) -> str:
-    return "—" if value is None else f"{value:.1f}%"
-
-
 def _lesson_item_snapshot_columns(level_index: int) -> tuple[str, ...]:
     return {
         1: ("item", "on_hand", "daily_usage", "backorder"),
@@ -141,7 +138,7 @@ _LESSON_ITEM_SNAPSHOT_LABELS = {
 _LESSON_ITEM_SNAPSHOT_FORMATTERS: dict[str, Callable[[int, InventoryItem], str]] = {
     "item": lambda index, _item: str(index),
     "on_hand": lambda _index, item: f"{item.on_hand:.1f}",
-    "daily_usage": lambda _index, item: f"{item.daily_ur:.1f}",
+    "daily_usage": lambda _index, item: f"{item.daily_usage_rate:.1f}",
     "usage_rate": lambda _index, item: f"{item.usage_rate:.1f}",
     "lead_time": lambda _index, item: f"{item.lead_time:.1f}",
     "hits_per_month": lambda _index, item: f"{item.hits_per_month:.1f}",
@@ -158,7 +155,7 @@ _LESSON_ITEM_SNAPSHOT_FORMATTERS: dict[str, Callable[[int, InventoryItem], str]]
     "safety_allowance": lambda _index, item: f"{item.safety_allowance * 100.0:.1f}%",
     "cp": lambda _index, item: f"{item.cp:.1f}",
     "surplus_line": lambda _index, item: f"{item.surplus_line:.1f}",
-    "days_to_op": lambda _index, item: f"{item.ats_days_frm_op:.1f}",
+    "days_to_op": lambda _index, item: f"{item.ats_days_from_op:.1f}",
 }
 
 
@@ -244,7 +241,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                         (
                             (
                                 f"{item.on_hand:.1f} units",
-                                f"{item.daily_ur:.1f} units/day",
+                                f"{item.daily_usage_rate:.1f} units/day",
                                 f"{item.backorder:.1f} units",
                                 status,
                             ),
@@ -257,7 +254,7 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                             (
                                 "1",
                                 f"{item.on_hand:.0f}",
-                                f"{item.daily_ur:.0f}",
+                                f"{item.daily_usage_rate:.0f}",
                                 f"{item.backorder:.0f}",
                             ),
                         ),
@@ -318,8 +315,8 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                                 (
                                     str(today.orders),
                                     str(today.orders_stockout),
-                                    _format_pct(fill_today),
-                                    _format_pct(fill_total),
+                                    format_percent(fill_today),
+                                    format_percent(fill_total),
                                     str(today.zero_on_hand_hits),
                                 ),
                             ),
@@ -348,8 +345,8 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                     (
                         str(today.orders),
                         str(today.orders_stockout),
-                        _format_pct(fill_today),
-                        _format_pct(fill_total),
+                        format_percent(fill_today),
+                        format_percent(fill_total),
                         str(today.zero_on_hand_hits),
                     ),
                 ),
@@ -379,8 +376,8 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
                     f"{today.zero_on_hand_hits}"
                 ),
                 dbc.ListGroupItem(
-                    f"Fill Rate (cumulative): {_format_pct(fill_total)}  •  "
-                    f"Today: {_format_pct(fill_today)}"
+                    f"Fill Rate (cumulative): {format_percent(fill_total)}  •  "
+                    f"Today: {format_percent(fill_today)}"
                 ),
                 dbc.ListGroupItem(
                     dbc.Badge(
@@ -428,19 +425,16 @@ def sales_card_children(state: SimulationState) -> list:
     after_overhead = gross - costs.total
     after_pct = None if sales.revenue <= 0 else 100.0 * after_overhead / sales.revenue
 
-    def fmt(value: float | None) -> str:
-        return "—" if value is None else f"{value:.1f}%"
-
     return [
         dbc.ListGroup(
             [
                 dbc.ListGroupItem(f"Sales: {format_money(sales.revenue)}"),
                 dbc.ListGroupItem(
                     f"COGS {format_money(sales.cogs)} • "
-                    f"GM$ {format_money(gross)} • GM% {fmt(gross_pct)}"
+                    f"GM$ {format_money(gross)} • GM% {format_percent(gross_pct)}"
                 ),
                 dbc.ListGroupItem(
-                    f"After overhead {format_money(after_overhead)} • {fmt(after_pct)}"
+                    f"After overhead {format_money(after_overhead)} • {format_percent(after_pct)}"
                 ),
             ],
             flush=True,
@@ -529,29 +523,29 @@ def build_kpi_strip(state: SimulationState) -> list:
     after_overhead = gross - state.costs.total
     after_pct = None if revenue <= 0 else after_overhead / revenue
 
-    def fmt_pct(value: float | None) -> str:
+    def format_fraction_percent(value: float | None) -> str:
         return "—" if value is None else f"{value * 100:.1f}%"
 
-    def fmt_ratio(value: float | None) -> str:
+    def format_ratio(value: float | None) -> str:
         return "—" if value is None else f"{value:.2f}"
 
     kpis = (
         ("Day", f"{state.day}", "neutral", "Simulation clock"),
         (
             "Fill Rate",
-            fmt_pct(fill_rate),
+            format_fraction_percent(fill_rate),
             "good" if (fill_rate or 0) >= 0.95 else "warn",
             "Cumulative service",
         ),
         (
             "After-Overhead GM",
-            fmt_pct(after_pct),
+            format_fraction_percent(after_pct),
             "good" if (after_pct or 0) >= 0.15 else "warn",
             format_money(after_overhead),
         ),
         ("Avg Inventory", format_money(avg_inventory), "neutral", "Daily midpoint cost"),
-        ("Turns", fmt_ratio(turns), "neutral", "COGS / avg inventory"),
-        ("GMROI", fmt_ratio(gmroi), "neutral", "Gross margin return"),
+        ("Turns", format_ratio(turns), "neutral", "COGS / avg inventory"),
+        ("GMROI", format_ratio(gmroi), "neutral", "Gross margin return"),
     )
     if uses_simulator_layout(state):
         target = _fill_rate_target(state)

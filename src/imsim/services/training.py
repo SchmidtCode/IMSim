@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 
+from ..formatting import format_money
 from ..models import GlobalSettings, SimulationState, TrainingProfile
-from .planning import create_inventory_item, effective_review_cycle, format_money
+from .planning import create_inventory_item, effective_review_cycle
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,24 +86,24 @@ FULL_SIMULATOR_COLUMNS = (
 
 def _settings(
     *,
-    r_cycle: int = 14,
+    review_cycle_days: int = 14,
     day_basis: int = 30,
-    r_cost: float = 8.0,
-    k_cost: float = 0.18,
+    replenishment_cost: float = 8.0,
+    carrying_cost_rate: float = 0.18,
     stockout_penalty: float = 5.0,
     expedite_rate: float = 0.03,
-    gm: float = 0.15,
+    gross_margin: float = 0.15,
     realization: float = 1.0,
     asq_enabled: bool = False,
 ) -> GlobalSettings:
     settings = GlobalSettings(
-        r_cycle=r_cycle,
+        review_cycle_days=review_cycle_days,
         day_basis=day_basis,
-        r_cost=r_cost,
-        k_cost=k_cost,
+        replenishment_cost=replenishment_cost,
+        carrying_cost_rate=carrying_cost_rate,
         stockout_penalty=stockout_penalty,
         expedite_rate=expedite_rate,
-        gm=gm,
+        gross_margin=gross_margin,
         realization=realization,
         auto_po_enabled=False,
     )
@@ -468,7 +469,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         ),
         allowed_actions=frozenset({"guided_po", "custom_order"}),
         win_conditions={"fill_rate_min": 0.95, "avg_inventory_value_max": 10500.0},
-        global_settings=_settings(stockout_penalty=6.5, gm=0.18),
+        global_settings=_settings(stockout_penalty=6.5, gross_margin=0.18),
         layout_variant="workspace_signal",
         teaching_goal="Use OP as a service-protection signal under uncertain demand.",
         concept_tags=("real-world OP", "PNA"),
@@ -535,7 +536,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         visible_columns=("item", "usage_rate", "lead_time", "pna", "op", "lp", "soq"),
         allowed_actions=frozenset({"guided_po"}),
         win_conditions={"guided_order_min": 1, "fill_rate_min": 0.92},
-        global_settings=_settings(r_cycle=14, stockout_penalty=6.0, gm=0.18),
+        global_settings=_settings(review_cycle_days=14, stockout_penalty=6.0, gross_margin=0.18),
         layout_variant="workspace_signal",
         teaching_goal="Shift from isolated-item thinking to line-level replenishment.",
         concept_tags=("P-line", "review cycle"),
@@ -575,7 +576,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "guided_order_below_lp_item_min": 3,
             "guided_order_below_lp_min": 2,
         },
-        global_settings=_settings(r_cycle=14),
+        global_settings=_settings(review_cycle_days=14),
         layout_variant="workspace_signal",
         teaching_goal="Show that the trigger item is not the only item to buy.",
         concept_tags=("LP", "SOQ"),
@@ -610,7 +611,11 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         allowed_actions=frozenset({"guided_po", "custom_order"}),
         win_conditions={"fill_rate_min": 0.94, "after_overhead_min": -0.05},
         global_settings=_settings(
-            r_cycle=14, r_cost=8.0, k_cost=0.18, stockout_penalty=5.5, gm=0.18
+            review_cycle_days=14,
+            replenishment_cost=8.0,
+            carrying_cost_rate=0.18,
+            stockout_penalty=5.5,
+            gross_margin=0.18,
         ),
         layout_variant="workspace_advanced",
         teaching_goal="Introduce the profitability side of inventory decisions.",
@@ -644,7 +649,11 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         allowed_actions=frozenset({"guided_po", "custom_order"}),
         win_conditions={"manual_custom_order_min": 1, "fill_rate_min": 0.92},
         global_settings=_settings(
-            r_cycle=14, r_cost=8.0, k_cost=0.18, stockout_penalty=5.5, gm=0.18
+            review_cycle_days=14,
+            replenishment_cost=8.0,
+            carrying_cost_rate=0.18,
+            stockout_penalty=5.5,
+            gross_margin=0.18,
         ),
         layout_variant="workspace_advanced",
         teaching_goal="Answer the second inventory question: how much should we buy?",
@@ -681,7 +690,12 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "after_overhead_min": -0.05,
         },
         global_settings=_settings(
-            r_cycle=14, r_cost=8.0, k_cost=0.18, stockout_penalty=5.5, expedite_rate=0.03, gm=0.18
+            review_cycle_days=14,
+            replenishment_cost=8.0,
+            carrying_cost_rate=0.18,
+            stockout_penalty=5.5,
+            expedite_rate=0.03,
+            gross_margin=0.18,
         ),
         layout_variant="workspace_advanced",
         teaching_goal="Turn the model's buy/no-buy signal into a practical PO quantity.",
@@ -730,7 +744,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         visible_columns=("item", "pna", "cp", "op", "lp", "oq", "surplus_line"),
         allowed_actions=frozenset(),
         win_conditions={"critical_item_min": 1, "surplus_item_min": 1},
-        global_settings=_settings(r_cycle=14),
+        global_settings=_settings(review_cycle_days=14),
         layout_variant="workspace_signal",
         teaching_goal="Teach the two exception boundaries that frame urgent action and overbuying.",
         concept_tags=("critical point", "surplus"),
@@ -793,7 +807,11 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "emergency_bridge_order_min": 1,
         },
         global_settings=_settings(
-            r_cycle=7, r_cost=1.5, k_cost=0.30, stockout_penalty=6.0, gm=0.18
+            review_cycle_days=7,
+            replenishment_cost=1.5,
+            carrying_cost_rate=0.30,
+            stockout_penalty=6.0,
+            gross_margin=0.18,
         ),
         layout_variant="workspace_advanced",
         teaching_goal=(
@@ -845,12 +863,12 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "zero_backorder_close": True,
         },
         global_settings=_settings(
-            r_cycle=14,
-            r_cost=8.0,
-            k_cost=0.18,
+            review_cycle_days=14,
+            replenishment_cost=8.0,
+            carrying_cost_rate=0.18,
             stockout_penalty=5.0,
             expedite_rate=0.03,
-            gm=0.18,
+            gross_margin=0.18,
             asq_enabled=True,
         ),
         layout_variant="workspace_certification",
@@ -1304,12 +1322,12 @@ def record_parameter_update(state: SimulationState) -> None:
         return
     emergency_cycle = int(level.win_conditions["emergency_review_cycle_min"])
     normal_cycle = int(level.win_conditions.get("emergency_normal_review_cycle", 21))
-    if state.global_settings.r_cycle >= emergency_cycle:
+    if state.global_settings.review_cycle_days >= emergency_cycle:
         state.training.emergency_review_cycle_applied = True
         state.training.emergency_review_cycle_restored = False
     elif (
         state.training.emergency_review_cycle_applied
-        and state.global_settings.r_cycle == normal_cycle
+        and state.global_settings.review_cycle_days == normal_cycle
     ):
         state.training.emergency_review_cycle_restored = True
 
@@ -1331,7 +1349,7 @@ def record_review_cycle_override_cleared(state: SimulationState) -> None:
     normal_cycle = int(level.win_conditions.get("emergency_normal_review_cycle", 21))
     if (
         state.training.emergency_review_cycle_applied
-        and state.global_settings.r_cycle == normal_cycle
+        and state.global_settings.review_cycle_days == normal_cycle
     ):
         state.training.emergency_review_cycle_restored = True
 

@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import math
+from dataclasses import asdict
+from typing import NamedTuple
 
-from ..models import GlobalSettings, InventoryItem
-
-
-def format_money(value: float) -> str:
-    return f"${value:,.2f}"
+from ..models import GlobalSettings, InventoryItem, SimulationState
 
 
 def safe_div(numerator: float, denominator: float, default: float = 0.0) -> float:
@@ -37,7 +35,7 @@ def review_cycle_demand(
 
 
 def effective_review_cycle(global_settings: GlobalSettings) -> int:
-    return int(global_settings.review_cycle_override_days or global_settings.r_cycle)
+    return int(global_settings.review_cycle_override_days or global_settings.review_cycle_days)
 
 
 def safety_stock_qty(
@@ -77,8 +75,10 @@ def calculate_lp(usage_rate: float, global_settings: GlobalSettings, op: float) 
 
 def calculate_eoq(usage_rate: float, item_cost: float, global_settings: GlobalSettings) -> float:
     annual_demand = usage_rate * 12.0
-    annual_holding_cost = max(1e-9, item_cost * global_settings.k_cost)
-    return math.sqrt((2.0 * annual_demand * global_settings.r_cost) / annual_holding_cost)
+    annual_holding_cost = max(1e-9, item_cost * global_settings.carrying_cost_rate)
+    return math.sqrt(
+        (2.0 * annual_demand * global_settings.replenishment_cost) / annual_holding_cost
+    )
 
 
 def calculate_oq(eoq: float, usage_rate: float, global_settings: GlobalSettings) -> float:
@@ -136,17 +136,19 @@ def compute_item_pna(item: InventoryItem) -> float:
 
 def update_planning_fields(item: InventoryItem, global_settings: GlobalSettings) -> InventoryItem:
     item.pna = compute_item_pna(item)
-    item.daily_ur = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
+    item.daily_usage_rate = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
     item.surplus_line = calculate_surplus_line(item.lp, item.oq)
     item.cp = critical_point_qty(item.usage_rate, item.lead_time, global_settings.day_basis)
     item.soq = calculate_soq(item)
     item.proposed_pna = item.pna + item.soq
-    item.pna_days = safe_div(item.pna, item.daily_ur, 0.0)
-    item.pna_days_frm_op = safe_div(item.pna - item.op, item.daily_ur, 0.0)
-    item.pro_pna_days_frm_op = safe_div(item.proposed_pna - item.op, item.daily_ur, 0.0)
-    item.no_pna_days_frm_op = safe_div(0.0 - item.op, item.daily_ur, 0.0)
-    item.ats_days_to_stockout = safe_div(item.on_hand, item.daily_ur, 0.0)
-    item.ats_days_frm_op = safe_div(item.on_hand - item.op, item.daily_ur, 0.0)
+    item.pna_days = safe_div(item.pna, item.daily_usage_rate, 0.0)
+    item.pna_days_from_op = safe_div(item.pna - item.op, item.daily_usage_rate, 0.0)
+    item.proposed_pna_days_from_op = safe_div(
+        item.proposed_pna - item.op, item.daily_usage_rate, 0.0
+    )
+    item.no_pna_days_from_op = safe_div(0.0 - item.op, item.daily_usage_rate, 0.0)
+    item.ats_days_to_stockout = safe_div(item.on_hand, item.daily_usage_rate, 0.0)
+    item.ats_days_from_op = safe_div(item.on_hand - item.op, item.daily_usage_rate, 0.0)
     return item
 
 
@@ -192,7 +194,7 @@ def create_inventory_item(
         hits_per_month=max(0.01, float(hits_per_month)),
         on_hand=round_to_pack(max(0.0, float(pna)), max(1.0, float(standard_pack))),
     )
-    item.daily_ur = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
+    item.daily_usage_rate = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
     item.op = calculate_op(
         item.usage_rate,
         item.lead_time,
@@ -209,23 +211,57 @@ def create_inventory_item(
 def update_global_settings(
     current_settings: GlobalSettings,
     review_cycle: int,
-    r_cost: float,
-    k_cost: float,
+    replenishment_cost: float,
+    carrying_cost_rate: float,
     stockout_penalty: float,
     expedite_rate: float,
-    gm: float,
+    gross_margin: float,
 ) -> GlobalSettings:
-    current_settings.r_cycle = int(review_cycle)
-    current_settings.r_cost = float(r_cost)
-    current_settings.k_cost = float(k_cost)
+    current_settings.review_cycle_days = int(review_cycle)
+    current_settings.replenishment_cost = float(replenishment_cost)
+    current_settings.carrying_cost_rate = float(carrying_cost_rate)
     current_settings.stockout_penalty = float(stockout_penalty)
     current_settings.expedite_rate = float(expedite_rate)
-    current_settings.gm = float(gm)
+    current_settings.gross_margin = float(gross_margin)
     return current_settings
 
 
-def update_gs_related_values(item: InventoryItem, global_settings: GlobalSettings) -> InventoryItem:
+def update_settings_related_values(
+    item: InventoryItem, global_settings: GlobalSettings
+) -> InventoryItem:
     item.lp = calculate_lp(item.usage_rate, global_settings, item.op)
     item.eoq = calculate_eoq(item.usage_rate, item.item_cost, global_settings)
     item.oq = calculate_oq(item.eoq, item.usage_rate, global_settings)
     return update_planning_fields(item, global_settings)
+
+
+class ProjectedOrderSummary(NamedTuple):
+    total_qty: float
+    line_count: int
+    total_lp: float
+    total_cost: float
+
+
+def project_order_summary(
+    state: SimulationState, *, review_cycle_days: int
+) -> ProjectedOrderSummary:
+    """Preview the suggested order if the review cycle were changed.
+
+    Works on copies of the settings and items, so the session is not changed.
+    """
+    settings = GlobalSettings.from_dict(asdict(state.global_settings))
+    settings.review_cycle_days = int(review_cycle_days)
+    settings.review_cycle_override_days = None
+    total_qty = 0.0
+    line_count = 0
+    total_lp = 0.0
+    total_cost = 0.0
+    for source in state.items:
+        item = InventoryItem.from_dict(source.to_dict())
+        update_settings_related_values(item, settings)
+        total_qty += item.soq
+        total_lp += item.lp
+        total_cost += item.soq * item.item_cost
+        if item.soq > 0:
+            line_count += 1
+    return ProjectedOrderSummary(total_qty, line_count, total_lp, total_cost)

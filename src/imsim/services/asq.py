@@ -1,42 +1,25 @@
 from __future__ import annotations
 
-from ..models import ExceptionRecord, InventoryItem, SimulationState
+from ..formatting import format_money
+from ..models import InventoryItem, SimulationState, log_exception
 from .planning import (
     calculate_eoq,
     calculate_lp,
     calculate_op,
     calculate_oq,
-    format_money,
     safe_div,
     update_planning_fields,
 )
 
 
-def log_exception(
-    state: SimulationState, code: str, message: str, item_index: int, item: InventoryItem
-) -> None:
-    state.exception_center.append(
-        ExceptionRecord(
-            day=int(state.day),
-            item_index=int(item_index),
-            code=code,
-            message=message,
-            op=float(item.op),
-            op_base_raw=float(item.op_base_raw),
-            asq=float(item.asq_last_value),
-            item_cost=float(item.item_cost),
-        )
-    )
-
-
 def apply_asq_to_item(item: InventoryItem, state: SimulationState, item_index: int) -> bool:
-    cfg = state.global_settings.asq
-    if not cfg.enabled:
+    asq_settings = state.global_settings.asq
+    if not asq_settings.enabled:
         return False
     hits = int(item.asq_hits_period)
     usage = float(item.asq_usage_period)
     item.op_base_raw = calculate_op(item.usage_rate, item.lead_time, item.safety_allowance)
-    if hits < cfg.min_hits or hits <= 0:
+    if hits < asq_settings.min_hits or hits <= 0:
         item.asq_last_value = 0.0
         return False
     asq = safe_div(usage, hits, 0.0)
@@ -44,14 +27,14 @@ def apply_asq_to_item(item: InventoryItem, state: SimulationState, item_index: i
     if asq <= item.op_base_raw:
         return False
     value_increase = (asq - item.op_base_raw) * item.item_cost
-    if cfg.max_amount_diff > 0 and value_increase > cfg.max_amount_diff:
+    if asq_settings.max_amount_diff > 0 and value_increase > asq_settings.max_amount_diff:
         log_exception(
             state,
             "ASQ_MAX_DIFF_EXCEEDED",
             (
                 "Skipped ASQ raise: "
-                f"+${value_increase:,.2f} exceeds Max $ Diff "
-                f"{format_money(cfg.max_amount_diff)}"
+                f"+{format_money(value_increase)} exceeds Max $ Diff "
+                f"{format_money(asq_settings.max_amount_diff)}"
             ),
             item_index,
             item,

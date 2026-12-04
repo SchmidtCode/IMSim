@@ -35,14 +35,14 @@ class AsqSettings:
 
 @dataclass(slots=True)
 class GlobalSettings:
-    r_cycle: int = 14
+    review_cycle_days: int = 14
     review_cycle_override_days: int | None = None
     day_basis: int = 30
-    r_cost: float = 8.0
-    k_cost: float = 0.18
+    replenishment_cost: float = 8.0  # "R-Cost" in the UI: cost to place one order
+    carrying_cost_rate: float = 0.18  # "K-Cost %" in the UI: annual holding cost rate
     stockout_penalty: float = 5.0
     expedite_rate: float = 0.03
-    gm: float = 0.15
+    gross_margin: float = 0.15  # "GM %" in the UI
     realization: float = 1.0
     auto_po_enabled: bool = False
     asq: AsqSettings = field(default_factory=AsqSettings)
@@ -52,14 +52,14 @@ class GlobalSettings:
         data = data or {}
         override = data.get("review_cycle_override_days")
         return cls(
-            r_cycle=int(data.get("r_cycle", 14)),
+            review_cycle_days=int(data.get("review_cycle_days", 14)),
             review_cycle_override_days=(None if override in (None, "") else max(1, int(override))),
             day_basis=max(1, int(data.get("day_basis", 30))),
-            r_cost=float(data.get("r_cost", 8.0)),
-            k_cost=float(data.get("k_cost", 0.18)),
+            replenishment_cost=float(data.get("replenishment_cost", 8.0)),
+            carrying_cost_rate=float(data.get("carrying_cost_rate", 0.18)),
             stockout_penalty=float(data.get("stockout_penalty", 5.0)),
             expedite_rate=float(data.get("expedite_rate", 0.03)),
-            gm=float(data.get("gm", 0.15)),
+            gross_margin=float(data.get("gross_margin", 0.15)),
             realization=float(data.get("realization", 1.0)),
             auto_po_enabled=_bool(data.get("auto_po_enabled", False)),
             asq=AsqSettings.from_dict(data.get("asq")),
@@ -208,6 +208,23 @@ class ExceptionRecord:
         )
 
 
+def log_exception(
+    state: SimulationState, code: str, message: str, item_index: int, item: InventoryItem
+) -> None:
+    state.exception_center.append(
+        ExceptionRecord(
+            day=int(state.day),
+            item_index=int(item_index),
+            code=code,
+            message=message,
+            op=float(item.op),
+            op_base_raw=float(item.op_base_raw),
+            asq=float(item.asq_last_value),
+            item_cost=float(item.item_cost),
+        )
+    )
+
+
 @dataclass(slots=True)
 class InventoryItem:
     usage_rate: float
@@ -216,7 +233,7 @@ class InventoryItem:
     safety_allowance: float
     standard_pack: float
     hits_per_month: float
-    daily_ur: float = 0.0
+    daily_usage_rate: float = 0.0
     op: float = 0.0
     lp: float = 0.0
     eoq: float = 0.0
@@ -234,12 +251,12 @@ class InventoryItem:
     op_base_raw: float = 0.0
     pna: float = 0.0
     pna_days: float = 0.0
-    pna_days_frm_op: float = 0.0
+    pna_days_from_op: float = 0.0
     soq: float = 0.0
     proposed_pna: float = 0.0
-    pro_pna_days_frm_op: float = 0.0
-    no_pna_days_frm_op: float = 0.0
-    ats_days_frm_op: float = 0.0
+    proposed_pna_days_from_op: float = 0.0
+    no_pna_days_from_op: float = 0.0
+    ats_days_from_op: float = 0.0
     ats_days_to_stockout: float = 0.0
 
     @classmethod
@@ -255,7 +272,7 @@ class InventoryItem:
             safety_allowance=float(safety_allowance),
             standard_pack=max(1.0, float(data.get("standard_pack", 1.0))),
             hits_per_month=max(0.01, float(data.get("hits_per_month", 1.0))),
-            daily_ur=float(data.get("daily_ur", 0.0)),
+            daily_usage_rate=float(data.get("daily_usage_rate", 0.0)),
             op=float(data.get("op", 0.0)),
             lp=float(data.get("lp", 0.0)),
             eoq=float(data.get("eoq", 0.0)),
@@ -273,12 +290,12 @@ class InventoryItem:
             op_base_raw=float(data.get("op_base_raw", data.get("op", 0.0))),
             pna=float(data.get("pna", 0.0)),
             pna_days=float(data.get("pna_days", 0.0)),
-            pna_days_frm_op=float(data.get("pna_days_frm_op", 0.0)),
+            pna_days_from_op=float(data.get("pna_days_from_op", 0.0)),
             soq=float(data.get("soq", 0.0)),
             proposed_pna=float(data.get("proposed_pna", 0.0)),
-            pro_pna_days_frm_op=float(data.get("pro_pna_days_frm_op", 0.0)),
-            no_pna_days_frm_op=float(data.get("no_pna_days_frm_op", 0.0)),
-            ats_days_frm_op=float(data.get("ats_days_frm_op", 0.0)),
+            proposed_pna_days_from_op=float(data.get("proposed_pna_days_from_op", 0.0)),
+            no_pna_days_from_op=float(data.get("no_pna_days_from_op", 0.0)),
+            ats_days_from_op=float(data.get("ats_days_from_op", 0.0)),
             ats_days_to_stockout=float(data.get("ats_days_to_stockout", 0.0)),
         )
 

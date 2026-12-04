@@ -78,7 +78,7 @@ def _dashboard_item_signature(item) -> dict[str, float]:
             "safety_allowance",
             "standard_pack",
             "hits_per_month",
-            "daily_ur",
+            "daily_usage_rate",
             "op",
             "lp",
             "eoq",
@@ -166,12 +166,12 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         override = settings.review_cycle_override_days
         override_active = override is not None
         return (
-            settings.r_cycle,
-            settings.r_cost,
-            settings.k_cost * 100.0,
+            settings.review_cycle_days,
+            settings.replenishment_cost,
+            settings.carrying_cost_rate * 100.0,
             settings.stockout_penalty,
             settings.expedite_rate * 100.0,
-            settings.gm * 100.0,
+            settings.gross_margin * 100.0,
             settings.realization * 100.0,
             settings.auto_po_enabled if is_action_allowed(state, "auto_po") else False,
             settings.asq.enabled,
@@ -179,7 +179,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             settings.asq.max_amount_diff,
             settings.asq.period_days,
             settings.asq.include_transfers,
-            override or settings.r_cycle,
+            override or settings.review_cycle_days,
             f"Review Cycle Override Active: {override} days" if override_active else "",
             {} if override_active else {"display": "none"},
         )

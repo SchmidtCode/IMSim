@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import asdict
-
 import dash_bootstrap_components as dbc
 from dash import html
 
-from ..models import GlobalSettings, InventoryItem, SimulationState
-from ..services.planning import format_money, item_on_order, update_gs_related_values
+from ..formatting import format_money
+from ..models import SimulationState
+from ..services.planning import item_on_order, project_order_summary
 from ..services.training import (
     academy_level_status,
     academy_levels,
@@ -147,37 +146,14 @@ def _lesson_secondary_notes(level) -> list[html.Details]:
     return notes
 
 
-def _projected_line_summary(
-    state: SimulationState,
-    *,
-    review_cycle: int,
-) -> tuple[float, int, float, float]:
-    settings = GlobalSettings.from_dict(asdict(state.global_settings))
-    settings.r_cycle = int(review_cycle)
-    settings.review_cycle_override_days = None
-    total_soq = 0.0
-    line_count = 0
-    total_lp = 0.0
-    total_cost = 0.0
-    for source in state.items:
-        item = InventoryItem.from_dict(source.to_dict())
-        update_gs_related_values(item, settings)
-        total_soq += item.soq
-        total_lp += item.lp
-        total_cost += item.soq * item.item_cost
-        if item.soq > 0:
-            line_count += 1
-    return total_soq, line_count, total_lp, total_cost
-
-
 def _emergency_replenishment_panel(state: SimulationState, level) -> html.Div:
     normal_cycle = int(level.win_conditions.get("emergency_normal_review_cycle", 7))
     emergency_cycle = int(level.win_conditions.get("emergency_review_cycle_min", 14))
-    normal_qty, normal_lines, normal_lp, normal_cost = _projected_line_summary(
-        state, review_cycle=normal_cycle
+    normal_qty, normal_lines, normal_lp, normal_cost = project_order_summary(
+        state, review_cycle_days=normal_cycle
     )
-    emergency_qty, emergency_lines, emergency_lp, emergency_cost = _projected_line_summary(
-        state, review_cycle=emergency_cycle
+    emergency_qty, emergency_lines, emergency_lp, emergency_cost = project_order_summary(
+        state, review_cycle_days=emergency_cycle
     )
     return html.Div(
         [

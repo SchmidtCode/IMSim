@@ -209,7 +209,7 @@ def test_dashboard_layout_revision_ignores_start_only_changes():
     state.day = 2
     assert _dashboard_layout_revision_update(state, initial_revision, ctx) is dash.no_update
 
-    state.global_settings.r_cycle += 1
+    state.global_settings.review_cycle_days += 1
     changed_revision = _dashboard_layout_revision_update(state, initial_revision, ctx)
     assert changed_revision["revision"] == initial_revision["revision"] + 1
 

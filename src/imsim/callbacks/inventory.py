@@ -14,7 +14,7 @@ from ..services.planning import (
     lead_time_demand,
     safety_stock_qty,
     update_global_settings,
-    update_gs_related_values,
+    update_settings_related_values,
 )
 from ..services.simulation import (
     expedite_or_cancel_receipts,
@@ -49,7 +49,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         state.global_settings.review_cycle_override_days = None
         record_review_cycle_override_cleared(state)
         for item in state.items:
-            update_gs_related_values(item, state.global_settings)
+            update_settings_related_values(item, state.global_settings)
 
     @app.callback(
         [
@@ -216,8 +216,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
     def update_parameters(
         n_clicks,
         review_cycle,
-        r_cost,
-        k_cost_pct,
+        replenishment_cost,
+        carrying_cost_pct,
         stockout_penalty,
         expedite_rate_pct,
         gm_pct,
@@ -234,8 +234,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         if not n_clicks:
             raise PreventUpdate
         review_cycle = ctx.coerce_number(review_cycle, integer=True)
-        r_cost = ctx.coerce_number(r_cost)
-        k_cost_pct = ctx.coerce_number(k_cost_pct)
+        replenishment_cost = ctx.coerce_number(replenishment_cost)
+        carrying_cost_pct = ctx.coerce_number(carrying_cost_pct)
         stockout_penalty = ctx.coerce_number(stockout_penalty)
         expedite_rate_pct = ctx.coerce_number(expedite_rate_pct)
         gm_pct = ctx.coerce_number(gm_pct)
@@ -245,8 +245,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         asq_period_days = ctx.coerce_number(asq_period_days, integer=True)
         required = (
             review_cycle,
-            r_cost,
-            k_cost_pct,
+            replenishment_cost,
+            carrying_cost_pct,
             stockout_penalty,
             expedite_rate_pct,
             gm_pct,
@@ -259,8 +259,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             return dash.no_update, dbc.Alert("Please fill out all parameters.", color="warning")
         if (
             review_cycle <= 0
-            or r_cost < 0
-            or k_cost_pct < 0
+            or replenishment_cost < 0
+            or carrying_cost_pct < 0
             or stockout_penalty < 0
             or expedite_rate_pct < 0
             or gm_pct < 0
@@ -281,8 +281,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         update_global_settings(
             state.global_settings,
             int(review_cycle),
-            float(r_cost),
-            float(k_cost_pct) / 100.0,
+            float(replenishment_cost),
+            float(carrying_cost_pct) / 100.0,
             float(stockout_penalty),
             float(expedite_rate_pct) / 100.0,
             float(gm_pct) / 100.0,
@@ -299,7 +299,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         state.global_settings.asq.period_days = int(asq_period_days)
         state.global_settings.asq.include_transfers = ctx.toggle_enabled(asq_include_transfers)
         for item in state.items:
-            update_gs_related_values(item, state.global_settings)
+            update_settings_related_values(item, state.global_settings)
         record_parameter_update(state)
         ctx.persist_state(session_id, state)
         return ctx.next_session_revision(session_revision), dbc.Alert(
@@ -349,7 +349,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
                 color="danger",
                 duration=3000,
             )
-        if days == state.global_settings.r_cycle:
+        if days == state.global_settings.review_cycle_days:
             if state.global_settings.review_cycle_override_days is None:
                 raise PreventUpdate
             state.global_settings.review_cycle_override_days = None
@@ -360,12 +360,12 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             state.global_settings.review_cycle_override_days = days
             message = f"RC Override active for this buy: {days} days."
             color = "success"
-            if days > state.global_settings.r_cycle * 2:
+            if days > state.global_settings.review_cycle_days * 2:
                 message += " This is more than 2x regular RC and may increase buy quantity."
                 color = "warning"
             record_review_cycle_override_applied(state)
         for item in state.items:
-            update_gs_related_values(item, state.global_settings)
+            update_settings_related_values(item, state.global_settings)
         ctx.persist_state(session_id, state)
         return ctx.next_session_revision(session_revision), dbc.Alert(
             message,

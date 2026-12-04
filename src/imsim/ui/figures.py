@@ -209,7 +209,7 @@ def _signal_map_layout_signature(state: SimulationState, rows: pd.DataFrame) -> 
     effective_cycle = effective_review_cycle(state.global_settings)
     return (
         f"{active_layout_variant(state)}:items:{len(rows)}:"
-        f"r_cycle:{state.global_settings.r_cycle}:effective_cycle:{effective_cycle}"
+        f"review_cycle_days:{state.global_settings.review_cycle_days}:effective_cycle:{effective_cycle}"
     )
 
 
@@ -560,20 +560,21 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
         rows = pd.DataFrame(
             columns=[
                 "idx",
-                "pna_days_frm_op",
-                "pro_pna_days_frm_op",
+                "pna_days_from_op",
+                "proposed_pna_days_from_op",
                 "pna",
                 "lp",
-                "ats_days_frm_op",
+                "ats_days_from_op",
                 "ats_days_to_stockout",
-                "no_pna_days_frm_op",
+                "no_pna_days_from_op",
                 "stockout_today",
             ]
         )
     item_numbers = (rows["idx"] + 1).tolist() if "idx" in rows else []
     hover = "Item %{x}<br>%{y:.1f} days<extra>%{fullData.name}</extra>"
     proposed_mask = (
-        (rows["pro_pna_days_frm_op"] != rows["pna_days_frm_op"]) & (rows["pna"] <= rows["lp"])
+        (rows["proposed_pna_days_from_op"] != rows["pna_days_from_op"])
+        & (rows["pna"] <= rows["lp"])
         if not rows.empty
         else pd.Series(dtype=bool)
     )
@@ -644,29 +645,29 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
         ),
     )
     fig.update_traces(x=item_numbers, selector={"name": "PNA"})
-    fig.update_traces(y=rows["pna_days_frm_op"].tolist(), selector={"name": "PNA"})
+    fig.update_traces(y=rows["pna_days_from_op"].tolist(), selector={"name": "PNA"})
     fig.update_traces(
         x=(proposed_rows["idx"] + 1).tolist() if not proposed_rows.empty else [],
         selector={"name": "PNA + SOQ"},
     )
     fig.update_traces(
-        y=proposed_rows["pro_pna_days_frm_op"].tolist() if not proposed_rows.empty else [],
+        y=proposed_rows["proposed_pna_days_from_op"].tolist() if not proposed_rows.empty else [],
         selector={"name": "PNA + SOQ"},
     )
     fig.update_traces(x=item_numbers, selector={"name": "Available to Sell"})
-    fig.update_traces(y=rows["ats_days_frm_op"].tolist(), selector={"name": "Available to Sell"})
+    fig.update_traces(y=rows["ats_days_from_op"].tolist(), selector={"name": "Available to Sell"})
     fig.update_traces(
         customdata=rows["ats_days_to_stockout"].tolist(),
         selector={"name": "Available to Sell"},
     )
     fig.update_traces(x=item_numbers, selector={"name": "0 PNA"})
-    fig.update_traces(y=rows["no_pna_days_frm_op"].tolist(), selector={"name": "0 PNA"})
+    fig.update_traces(y=rows["no_pna_days_from_op"].tolist(), selector={"name": "0 PNA"})
     fig.update_traces(
         x=(stockout_rows["idx"] + 1).tolist() if not stockout_rows.empty else [],
         selector={"name": "Stockout Today"},
     )
     fig.update_traces(
-        y=stockout_rows["pna_days_frm_op"].tolist() if not stockout_rows.empty else [],
+        y=stockout_rows["pna_days_from_op"].tolist() if not stockout_rows.empty else [],
         selector={"name": "Stockout Today"},
     )
     _apply_signal_guides(

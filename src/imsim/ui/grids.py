@@ -244,8 +244,8 @@ def build_inventory_rows(state: SimulationState) -> list[dict[str, float | int]]
                 "safety_allowance": round(item.safety_allowance * 100.0, 1),
                 "cp": round(item.cp, 2),
                 "surplus_line": round(item.surplus_line, 2),
-                "days_to_op": round(item.ats_days_frm_op, 2),
-                "daily_usage": round(item.daily_ur, 2),
+                "days_to_op": round(item.ats_days_from_op, 2),
+                "daily_usage": round(item.daily_usage_rate, 2),
             }
         )
     return rows

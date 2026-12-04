@@ -5,7 +5,7 @@ from dash_ag_grid import AgGrid
 
 from imsim.models import Receipt, TrainingProfile
 from imsim.services import simulation as simulation_service
-from imsim.services.planning import update_gs_related_values
+from imsim.services.planning import update_settings_related_values
 from imsim.services.simulation import (
     expedite_or_cancel_receipt,
     expedite_or_cancel_receipts,
@@ -381,7 +381,7 @@ def test_review_cycle_override_rebuilds_signal_map_lp_guide():
 
     state.global_settings.review_cycle_override_days = 11
     for item in state.items:
-        update_gs_related_values(item, state.global_settings)
+        update_settings_related_values(item, state.global_settings)
 
     refreshed = refresh_inventory_figure(state, current_figure=current_figure)
 
@@ -886,7 +886,7 @@ def test_emergency_bridge_lesson_tracks_temporary_review_cycle_workflow():
     state = build_level_state("level-18")
     level = academy_level("level-18")
     assert level is not None
-    assert state.global_settings.r_cycle == 7
+    assert state.global_settings.review_cycle_days == 7
     assert is_action_allowed(state, "review_cycle_override") is True
     assert is_action_allowed(state, "update_parameters") is False
     assert is_action_allowed(state, "po_overview") is True
@@ -915,7 +915,7 @@ def test_emergency_bridge_target_uses_smallest_review_cycle_that_clears_target()
         state = build_level_state("level-18")
         state.global_settings.review_cycle_override_days = review_cycle_days
         for item in state.items:
-            update_gs_related_values(item, state.global_settings)
+            update_settings_related_values(item, state.global_settings)
         included_lines = sum(1 for item in state.items if item.soq > 0)
         extended_cost = sum(item.soq * item.item_cost for item in state.items)
         return included_lines, extended_cost
@@ -936,7 +936,7 @@ def test_emergency_bridge_lesson_reflects_active_override_before_order():
 
     state.global_settings.review_cycle_override_days = 11
     for item in state.items:
-        update_gs_related_values(item, state.global_settings)
+        update_settings_related_values(item, state.global_settings)
 
     evaluation = evaluate_active_lesson(state)
 
