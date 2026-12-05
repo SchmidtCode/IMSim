@@ -57,7 +57,7 @@ def _find_callback(dash_app, required_outputs):
 
 def test_components_facade_exports_existing_ui_surface():
     expected = {
-        "_grid_theme_class",
+        "GRID_CLASS_NAME",
         "_plot_base_layout",
         "_plot_line",
         "_plot_marker",
@@ -157,12 +157,10 @@ def test_dashboard_tick_does_not_remount_inventory_grid():
     state = build_level_state("level-3")
     simulator_state = build_simulator_state()
 
-    initial_table = _inventory_table_update(state, "light", "dashboard-layout-revision")
-    initial_simulator_table = _inventory_table_update(
-        simulator_state, "light", "dashboard-layout-revision"
-    )
-    lesson_tick = _inventory_table_update(state, "light", "dashboard-tick")
-    simulator_tick = _inventory_table_update(simulator_state, "light", "dashboard-tick")
+    initial_table = _inventory_table_update(state, "dashboard-layout-revision")
+    initial_simulator_table = _inventory_table_update(simulator_state, "dashboard-layout-revision")
+    lesson_tick = _inventory_table_update(state, "dashboard-tick")
+    simulator_tick = _inventory_table_update(simulator_state, "dashboard-tick")
 
     assert isinstance(initial_table, AgGrid)
     assert isinstance(initial_simulator_table, AgGrid)

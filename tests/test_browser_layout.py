@@ -79,6 +79,27 @@ def test_initial_layout_has_no_missing_callback_targets(browser_page):
     assert errors == []
 
 
+def _switch_to_dark_grid(page):
+    """Toggle the theme and wait for the dashboard re-render it triggers.
+
+    The grid takes its dark colors from imsim.css as soon as the theme class flips,
+    but the dashboard callback also re-renders the grid for the new theme. Waiting
+    for that response keeps later grid measurements off nodes about to be replaced.
+    """
+    from playwright.sync_api import expect
+
+    def is_dashboard_render(response):
+        return "_dash-update-component" in response.url and "inventory-table-shell" in (
+            response.request.post_data or ""
+        )
+
+    with page.expect_response(is_dashboard_render):
+        page.locator("#theme-toggle").click()
+    expect(page.locator("#inventory-table-grid .ag-root-wrapper")).to_have_css(
+        "background-color", "rgba(18, 31, 49, 0.96)"
+    )
+
+
 def _unlock_academy(page):
     from playwright.sync_api import expect
 
@@ -147,8 +168,7 @@ def test_planner_grid_has_readable_rows_and_headers(browser_page, width):
 
     from playwright.sync_api import expect
 
-    page.locator("#theme-toggle").click()
-    expect(page.locator("#inventory-table-grid")).to_have_class(re.compile("ag-theme-quartz-dark"))
+    _switch_to_dark_grid(page)
     _assert_grid_readable(page)
 
     page.get_by_text("Last 30 days", exact=True).click()
@@ -291,10 +311,8 @@ def test_lesson_two_cards_have_space_when_stacked(browser_page, width):
     page.locator("#academy-level-2-button").click()
     page.locator("#lesson-intro-dismiss-button").click()
     _assert_grid_readable(page)
-    from playwright.sync_api import expect
 
-    page.locator("#theme-toggle").click()
-    expect(page.locator("#inventory-table-grid")).to_have_class(re.compile("ag-theme-quartz-dark"))
+    _switch_to_dark_grid(page)
     _assert_grid_readable(page)
     cards = {
         name: page.locator(f"#{name}-panel > .card").bounding_box()
@@ -591,10 +609,7 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     _unlock_academy(page)
     page.locator("#academy-simulator-button").click()
     if width == 390:
-        page.locator("#theme-toggle").click()
-        expect(page.locator("#inventory-table-grid")).to_have_class(
-            re.compile("ag-theme-quartz-dark")
-        )
+        _switch_to_dark_grid(page)
     # Dash can replace the metric headings during a refresh. Measure the current nodes together.
     heading_sizes = page.wait_for_function(
         """() => {

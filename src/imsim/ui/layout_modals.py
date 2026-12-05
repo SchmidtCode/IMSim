@@ -4,7 +4,12 @@ import dash_ag_grid as dag
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-from .components import custom_order_grid_options, custom_order_grid_style, po_overview_grid_options
+from .components import (
+    GRID_CLASS_NAME,
+    custom_order_grid_options,
+    custom_order_grid_style,
+    po_overview_grid_options,
+)
 from .primitives import action_button, modal_actions, number_field, shell_card, work_modal
 
 _MANUAL_ITEM_FIELDS = (
@@ -104,7 +109,7 @@ def _grid(
         id=grid_id,
         rowData=[],
         columnDefs=[],
-        className="ag-theme-quartz imsim-ag-grid",
+        className=GRID_CLASS_NAME,
         dashGridOptions=options,
         style=style or {"height": "420px", "width": "100%"},
         **grid_props,

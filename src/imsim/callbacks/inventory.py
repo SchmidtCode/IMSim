@@ -482,7 +482,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         [
             State("custom-order-grid", "rowData"),
             State("user-data-store", "data"),
-            State("theme-store", "data"),
             State("session-revision", "data"),
         ],
         prevent_initial_call=True,
@@ -493,17 +492,15 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         _submit_clicks,
         row_data,
         client_data,
-        theme,
         session_revision,
     ):
         session_id, state = ctx.require_session(client_data)
-        theme_name = ctx.theme_name(theme)
         if dash_ctx.triggered_id == "place-custom-order-button":
             if not is_action_allowed(state, "custom_order"):
                 raise PreventUpdate
             state.is_initialized = False
             ctx.persist_state(session_id, state)
-            grid = build_custom_order_grid(state, theme_name)
+            grid = build_custom_order_grid(state)
             if isinstance(grid, dbc.Alert):
                 return (
                     [],
@@ -533,7 +530,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             record_custom_order(state)
             clear_review_cycle_override_after_order(state)
         ctx.persist_state(session_id, state)
-        grid = build_custom_order_grid(state, theme_name)
+        grid = build_custom_order_grid(state)
         set_props("place-custom-order-modal", {"is_open": False})
         if isinstance(grid, dbc.Alert):
             return [], [], custom_order_grid_style(), ctx.next_session_revision(session_revision)
@@ -553,10 +550,9 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         Input("upload-item", "contents"),
         State("upload-item", "filename"),
         State("upload-item", "last_modified"),
-        State("theme-store", "data"),
         prevent_initial_call=True,
     )
-    def update_output(list_of_contents, list_of_names, list_of_dates, theme):
+    def update_output(list_of_contents, list_of_names, list_of_dates):
         if not list_of_contents:
             raise PreventUpdate
         cards = []
@@ -572,7 +568,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
                 contents,
                 name,
                 modified,
-                ctx.theme_name(theme),
                 max_bytes=max_upload_bytes,
             )
             cards.append(card)
@@ -669,7 +664,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         ],
         State("po-overview-grid", "selectedRows"),
         State("user-data-store", "data"),
-        State("theme-store", "data"),
         State("session-revision", "data"),
         prevent_initial_call=True,
     )
@@ -680,15 +674,13 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         _cancel_clicks,
         selected_rows,
         client_data,
-        theme,
         session_revision,
     ):
         session_id, state = ctx.require_session(client_data)
-        theme_name = ctx.theme_name(theme)
         if dash_ctx.triggered_id == "po-overview-button":
             if not is_action_allowed(state, "po_overview"):
                 raise PreventUpdate
-            grid = build_po_overview_grid(state, theme_name)
+            grid = build_po_overview_grid(state)
             set_props("po-overview-modal", {"is_open": True})
             return grid.rowData, grid.columnDefs, [], dash.no_update
         if dash_ctx.triggered_id == "po-overview-close":
@@ -712,5 +704,5 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         if expedite_or_cancel_receipts(state, receipt_ids, action) <= 0:
             raise PreventUpdate
         ctx.persist_state(session_id, state)
-        grid = build_po_overview_grid(state, theme_name)
+        grid = build_po_overview_grid(state)
         return grid.rowData, grid.columnDefs, [], ctx.next_session_revision(session_revision)

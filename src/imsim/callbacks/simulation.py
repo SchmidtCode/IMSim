@@ -62,7 +62,7 @@ def _lesson_tick_session_revision(lesson_terminal: bool, session_revision, ctx):
     return dash.no_update
 
 
-def _inventory_table_update(state, theme_name: str, triggered_id):
+def _inventory_table_update(state, triggered_id):
     # A day tick only changes row values, so the mounted grid keeps its layout and
     # refresh_inventory_rows swaps the rows in. Rebuilding the grid here remounts it,
     # and AG Grid paints one frame at default column widths with a horizontal
@@ -70,7 +70,7 @@ def _inventory_table_update(state, theme_name: str, triggered_id):
     # the grid has nothing mounted yet.
     if triggered_id == "dashboard-tick" and state.items:
         return dash.no_update
-    return build_inventory_table(state, theme_name)
+    return build_inventory_table(state)
 
 
 def advance_days(state, days: int) -> int:
@@ -146,7 +146,7 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
             costs_card_children(state),
             sales_card_children(state),
             build_kpi_strip(state),
-            _inventory_table_update(state, theme_name, dash_ctx.triggered_id),
+            _inventory_table_update(state, dash_ctx.triggered_id),
             build_exception_center(state),
         )
 

@@ -284,14 +284,6 @@ def test_pause_session_endpoint_rejects_invalid_session_id(client):
     assert response.get_json() == {"ok": False, "reason": "invalid_session"}
 
 
-def test_dash_component_suites_are_warmed(dash_app):
-    registered = dash_app.registered_paths
-
-    assert "dash" in registered
-    assert "dash_ag_grid" in registered
-    assert "dash_bootstrap_components" in registered
-
-
 def test_shutdown_endpoint_disabled_by_default(client):
     response = client.post("/shutdown")
     assert response.status_code == 404
@@ -551,3 +543,21 @@ def test_callback_session_lock_is_held_until_the_request_ends(test_config):
         assert not free_from_another_thread()
         release_session_locks()
         assert free_from_another_thread()
+
+
+def test_component_bundles_are_served_before_the_first_page_render(dash_app):
+    """create_app warms Dash's component bundle registry with private Dash methods.
+
+    Under multi-worker Gunicorn, a bundle request can land on a worker that has not
+    rendered the index page yet. Dash only registers bundle paths while rendering
+    that page, so without the warm-up the request 404s. This fails if a Dash
+    upgrade renames those methods or stops registering paths through them.
+    """
+    client = dash_app.server.test_client()
+    for package in ("dash", "dash_ag_grid", "dash_bootstrap_components", "plotly"):
+        paths = [
+            path for path in dash_app.registered_paths.get(package, ()) if path.endswith(".js")
+        ]
+        assert paths, f"{package} has no registered bundles"
+        response = client.get(f"/_dash-component-suites/{package}/{paths[0]}")
+        assert response.status_code == 200, (package, paths[0], response.status_code)

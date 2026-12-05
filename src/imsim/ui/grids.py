@@ -31,10 +31,11 @@ def _workspace_grid_height(state: SimulationState, *, surface: str) -> str:
     }.get(variant, "26rem")
 
 
-def _grid_theme_class(theme: str) -> str:
-    return (
-        "ag-theme-quartz-dark imsim-ag-grid" if theme == "dark" else "ag-theme-quartz imsim-ag-grid"
-    )
+# AG Grid 33+ themes grids with its Theming API (Quartz by default), so the legacy
+# ag-theme-* classes do nothing. The grid's colors come from the --ag-* variables
+# that assets/imsim.css sets under .theme-light/.theme-dark .imsim-ag-grid, so
+# one class serves both themes and grids don't need rebuilding on a theme change.
+GRID_CLASS_NAME = "imsim-ag-grid"
 
 
 def po_overview_grid_options() -> dict[str, object]:
@@ -101,7 +102,7 @@ def build_po_overview_rows(state: SimulationState) -> list[dict[str, int | float
     return rows
 
 
-def build_po_overview_grid(state: SimulationState, theme: str = "light") -> dag.AgGrid:
+def build_po_overview_grid(state: SimulationState) -> dag.AgGrid:
     rows = build_po_overview_rows(state)
     return dag.AgGrid(
         id="po-overview-grid",
@@ -114,7 +115,7 @@ def build_po_overview_grid(state: SimulationState, theme: str = "light") -> dag.
             {"field": "days_left", "headerName": "Days Left", "type": "numericColumn"},
         ],
         defaultColDef={"sortable": True, "filter": True, "resizable": True},
-        className=_grid_theme_class(theme),
+        className=GRID_CLASS_NAME,
         columnSize="sizeToFit",
         dashGridOptions=po_overview_grid_options(),
         style={"height": _workspace_grid_height(state, surface="modal"), "width": "100%"},
@@ -142,7 +143,7 @@ def build_custom_order_rows(state: SimulationState) -> list[dict[str, int | floa
     return rows
 
 
-def build_custom_order_grid(state: SimulationState, theme: str = "light") -> dag.AgGrid | dbc.Alert:
+def build_custom_order_grid(state: SimulationState) -> dag.AgGrid | dbc.Alert:
     rows = build_custom_order_rows(state)
     if not rows:
         return dbc.Alert("No items available.", color="warning")
@@ -214,7 +215,7 @@ def build_custom_order_grid(state: SimulationState, theme: str = "light") -> dag
             "resizable": True,
             "suppressSizeToFit": False,
         },
-        className=_grid_theme_class(theme),
+        className=GRID_CLASS_NAME,
         columnSize="responsiveSizeToFit",
         dashGridOptions=custom_order_grid_options(),
         style=custom_order_grid_style(len(rows)),
@@ -251,7 +252,7 @@ def build_inventory_rows(state: SimulationState) -> list[dict[str, float | int]]
     return rows
 
 
-def build_inventory_table(state: SimulationState, theme: str = "light"):
+def build_inventory_table(state: SimulationState):
     level = active_level(state)
     column_config = {
         "item": ("item", "Item"),
@@ -341,7 +342,7 @@ def build_inventory_table(state: SimulationState, theme: str = "light"):
         grid_style = {"height": "auto", "minHeight": min_height, "width": "100%"}
     grid_props: dict[str, object] = {}
     grid_props["columnSize"] = "responsiveSizeToFit" if compact_lesson_items else "sizeToFit"
-    class_name = _grid_theme_class(theme)
+    class_name = GRID_CLASS_NAME
     if compact_lesson_items:
         class_name = f"{class_name} lesson-inventory-grid"
     return dag.AgGrid(

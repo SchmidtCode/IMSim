@@ -8,7 +8,6 @@ import dash_bootstrap_components as dbc
 from dash import Input, Output, State, html
 from dash.exceptions import PreventUpdate
 
-from ..ui.components import _grid_theme_class
 from .common import CallbackRegistrarContext
 
 
@@ -47,7 +46,6 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
             "app": f"imsim-theme theme-{theme}",
             "toggleLabel": "Light Mode" if theme == "dark" else "Dark Mode",
             "modalSuffix": " theme-dark" if theme == "dark" else "",
-            "grid": _grid_theme_class(theme),
         }
         for theme in ("light", "dark")
     }
@@ -71,9 +69,7 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
                 "imsim-modal-content" + suffix,
                 "imsim-modal-content" + suffix,
                 "imsim-modal-content custom-order-modal-content" + suffix,
-                "imsim-modal-content" + suffix,
-                classes.grid,
-                classes.grid
+                "imsim-modal-content" + suffix
             ];
         }}
         """,
@@ -89,8 +85,6 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("add-item-modal", "content_class_name"),
             Output("place-custom-order-modal", "content_class_name"),
             Output("po-overview-modal", "content_class_name"),
-            Output("custom-order-grid", "className"),
-            Output("po-overview-grid", "className"),
         ],
         Input("theme-store", "data"),
     )
