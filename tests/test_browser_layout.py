@@ -279,6 +279,44 @@ def test_simulator_inventory_grid_survives_day_ticks(browser_page):
     assert errors == []
 
 
+def test_day_ticks_update_inventory_rows_in_place(browser_page):
+    """Rows keep their DOM nodes across ticks; only the changed cell values move.
+
+    The grid has stable row ids, so a new day's rowData updates existing rows
+    instead of rebuilding them, which keeps hover, focus and selection steady.
+    """
+    from playwright.sync_api import expect
+
+    page, url, errors = browser_page
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.goto(url, wait_until="networkidle")
+    _unlock_academy(page)
+    page.locator("#academy-simulator-button").click()
+    first_row = page.locator('#inventory-table-grid .ag-center-cols-container .ag-row[row-id="1"]')
+    first_row.wait_for()
+    page.wait_for_timeout(500)
+    page.evaluate(
+        """() => {
+            const grid = document.querySelector('#inventory-table-grid');
+            const row = grid.querySelector('.ag-center-cols-container .ag-row[row-id="1"]');
+            row.dataset.tickProbe = 'kept';
+            window.__imsimRowsBefore = grid.querySelector('.ag-body').textContent;
+        }"""
+    )
+    initial_day = page.locator("#day-display").inner_text()
+    page.locator("#start-button").click()
+    expect(page.locator("#day-display")).not_to_have_text(initial_day, timeout=10000)
+    page.wait_for_function(
+        """() => document.querySelector('#inventory-table-grid .ag-body')
+            ?.textContent !== window.__imsimRowsBefore""",
+        timeout=10000,
+    )
+    page.locator("#start-button").click()
+    expect(page.locator("#start-button")).to_have_text("Resume Simulation")
+    expect(first_row).to_have_attribute("data-tick-probe", "kept")
+    assert errors == []
+
+
 def test_simulator_grid_fills_its_page_after_a_lesson(browser_page):
     """Leaving a lesson for the simulator must not keep the lesson grid's height.
 

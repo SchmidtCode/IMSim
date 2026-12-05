@@ -10,6 +10,7 @@ from .components import (
     custom_order_grid_style,
     po_overview_grid_options,
 )
+from .grids import CUSTOM_ORDER_ROW_ID, PO_ROW_ID
 from .primitives import action_button, modal_actions, number_field, shell_card, work_modal
 
 _MANUAL_ITEM_FIELDS = (
@@ -96,6 +97,7 @@ def _grid(
     grid_id: str,
     options: dict,
     *,
+    row_id: str,
     style: dict[str, str] | None = None,
     column_size: str | None = None,
     default_col_def: dict[str, object] | None = None,
@@ -109,6 +111,7 @@ def _grid(
         id=grid_id,
         rowData=[],
         columnDefs=[],
+        getRowId=row_id,
         className=GRID_CLASS_NAME,
         dashGridOptions=options,
         style=style or {"height": "420px", "width": "100%"},
@@ -122,12 +125,13 @@ def _grid_modal(
     component_id: str,
     grid_id: str,
     options: dict,
+    row_id: str,
     footer_buttons: list[html.Button],
 ) -> dbc.Modal:
     return work_modal(
         title,
         component_id,
-        _grid(grid_id, options),
+        _grid(grid_id, options, row_id=row_id),
         footer=modal_actions(footer_buttons),
         size="xl",
     )
@@ -155,6 +159,7 @@ def custom_order_modal() -> dbc.Modal:
         _grid(
             "custom-order-grid",
             custom_order_grid_options(),
+            row_id=CUSTOM_ORDER_ROW_ID,
             style=custom_order_grid_style(),
             column_size="responsiveSizeToFit",
             default_col_def={
@@ -183,6 +188,7 @@ def po_overview_modal() -> dbc.Modal:
         component_id="po-overview-modal",
         grid_id="po-overview-grid",
         options=po_overview_grid_options(),
+        row_id=PO_ROW_ID,
         footer_buttons=[
             action_button("Expedite Selected", "po-expedite-button", "secondary", disabled=True),
             action_button("Cancel Selected", "po-cancel-button", "danger", disabled=True),

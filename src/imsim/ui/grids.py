@@ -37,6 +37,14 @@ def _workspace_grid_height(state: SimulationState, *, surface: str) -> str:
 # one class serves both themes and grids don't need rebuilding on a theme change.
 GRID_CLASS_NAME = "imsim-ag-grid"
 
+# Stable row ids let AG Grid update changed cells in place when rowData is replaced
+# (every simulated day), instead of rebuilding every row. That keeps row focus,
+# hover and selection steady and touches less of the DOM. AG Grid wants string ids;
+# dash-ag-grid's expression parser has no String(), so concatenate with ''.
+INVENTORY_ROW_ID = "params.data.item + ''"
+PO_ROW_ID = "params.data.receipt_id"
+CUSTOM_ORDER_ROW_ID = "params.data.item_index + ''"
+
 
 def po_overview_grid_options() -> dict[str, object]:
     return {
@@ -107,6 +115,7 @@ def build_po_overview_grid(state: SimulationState) -> dag.AgGrid:
     return dag.AgGrid(
         id="po-overview-grid",
         rowData=rows,
+        getRowId=PO_ROW_ID,
         columnDefs=[
             {"field": "item", "headerName": "Item", "pinned": "left", "maxWidth": 90},
             {"field": "receipt_id", "headerName": "PO Line"},
@@ -151,6 +160,7 @@ def build_custom_order_grid(state: SimulationState) -> dag.AgGrid | dbc.Alert:
     return dag.AgGrid(
         id="custom-order-grid",
         rowData=rows,
+        getRowId=CUSTOM_ORDER_ROW_ID,
         columnDefs=[
             {
                 "field": "item",
@@ -348,6 +358,7 @@ def build_inventory_table(state: SimulationState):
     return dag.AgGrid(
         id="inventory-table-grid",
         rowData=rows,
+        getRowId=INVENTORY_ROW_ID,
         columnDefs=column_defs,
         defaultColDef=default_col_def,
         className=class_name,
