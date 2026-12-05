@@ -70,7 +70,11 @@ def _inventory_table_update(state, triggered_id):
     # the grid has nothing mounted yet.
     if triggered_id == "dashboard-tick" and state.items:
         return dash.no_update
-    return build_inventory_table(state)
+    # Lessons and the simulator configure the grid differently (autoHeight versus a
+    # fixed height with auto page size). Since Dash 4.5 a returned grid with the same
+    # id is updated in place, and AG Grid keeps the lesson's measured body height, so
+    # the simulator showed only a few rows per page. Remount it as Dash 4.4 did.
+    return dash.remount(build_inventory_table(state))
 
 
 def advance_days(state, days: int) -> int:

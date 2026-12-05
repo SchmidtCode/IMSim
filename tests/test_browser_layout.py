@@ -279,6 +279,30 @@ def test_simulator_inventory_grid_survives_day_ticks(browser_page):
     assert errors == []
 
 
+def test_simulator_grid_fills_its_page_after_a_lesson(browser_page):
+    """Leaving a lesson for the simulator must not keep the lesson grid's height.
+
+    Lessons use an auto-height grid; the simulator uses a fixed height with an
+    automatic page size. If the grid is updated in place instead of remounted,
+    AG Grid keeps the lesson's short body and pages six items three at a time.
+    """
+    from playwright.sync_api import expect
+
+    page, url, errors = browser_page
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(url, wait_until="networkidle")
+    page.locator("#academy-up-next").click()
+    page.locator("#lesson-intro-dismiss-button").click()
+    page.locator("#return-to-menu-button").click()
+    _unlock_academy(page)
+    page.locator("#academy-simulator-button").click()
+    grid = page.locator("#inventory-table-grid")
+    grid.locator(".ag-center-cols-container .ag-row").first.wait_for()
+    expect(grid.locator(".ag-paging-row-summary-panel")).to_have_text(re.compile(r"1 to 6 of 6"))
+    expect(grid.locator(".ag-center-cols-container .ag-row")).to_have_count(6)
+    assert errors == []
+
+
 @pytest.mark.parametrize("width,height", [(390, 844), (820, 844), (1440, 844), (1440, 1000)])
 def test_github_card_stays_in_viewport_when_scrolling(browser_page, width, height):
     page, url, errors = browser_page
