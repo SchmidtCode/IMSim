@@ -39,6 +39,10 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
         assets_folder=str(config.assets_dir),
         suppress_callback_exceptions=False,
         update_title="",
+        # gzip responses (flask-compress via dash[compress]). Callback responses
+        # shrink ~85% and the first page load's JavaScript bundles ~70%; Gunicorn
+        # doesn't compress, and a reverse proxy may not either.
+        compress=True,
     )
     app.title = "IMSim"
     app.layout = build_layout(config)

@@ -613,3 +613,17 @@ def test_component_bundles_are_served_before_the_first_page_render(dash_app):
         assert paths, f"{package} has no registered bundles"
         response = client.get(f"/_dash-component-suites/{package}/{paths[0]}")
         assert response.status_code == 200, (package, paths[0], response.status_code)
+
+
+def test_responses_are_compressed_for_clients_that_accept_it(dash_app):
+    """The JavaScript bundles are most of the first page load; they go out compressed."""
+    client = dash_app.server.test_client()
+    bundle = next(
+        path for path in dash_app.registered_paths["plotly"] if path.endswith("plotly.min.js")
+    )
+    url = f"/_dash-component-suites/plotly/{bundle}"
+    compressed = client.get(url, headers={"Accept-Encoding": "gzip"})
+    plain = client.get(url)
+
+    assert compressed.headers.get("Content-Encoding") == "gzip"
+    assert len(compressed.data) < len(plain.data) / 2
