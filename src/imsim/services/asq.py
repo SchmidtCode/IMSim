@@ -27,7 +27,7 @@ def apply_asq_to_item(item: InventoryItem, state: SimulationState, item_index: i
     if hits < asq_settings.min_hits or hits <= 0:
         item.asq_last_value = 0.0
         return False
-    asq = safe_div(usage, hits, 0.0)
+    asq = safe_div(usage, hits)
     item.asq_last_value = asq
     if asq <= item.op_base_raw:
         return False

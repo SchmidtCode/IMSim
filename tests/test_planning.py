@@ -17,10 +17,17 @@ from imsim.services.planning import (
     review_cycle_demand,
     round_to_pack,
     round_up_to_pack,
+    safe_div,
     safety_stock_qty,
     update_settings_related_values,
 )
 from imsim.services.simulation import tick_state
+
+
+def test_safe_div_returns_zero_when_the_division_is_undefined():
+    assert safe_div(10, 4) == 2.5
+    assert safe_div(10, 0) == 0.0
+    assert safe_div(10, 0.0) == 0.0
 
 
 def test_pack_rounding():

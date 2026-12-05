@@ -7,11 +7,12 @@ from typing import NamedTuple
 from ..models import GlobalSettings, InventoryItem, SimulationState
 
 
-def safe_div(numerator: float, denominator: float, default: float = 0.0) -> float:
+def safe_div(numerator: float, denominator: float) -> float:
+    """Divide, returning 0.0 when the result is undefined (such as zero usage)."""
     try:
-        return numerator / denominator if denominator not in (0, 0.0, None) else default
+        return numerator / denominator
     except Exception:
-        return default
+        return 0.0
 
 
 # Every day_basis argument below is days per month, already resolved and
@@ -138,14 +139,12 @@ def update_planning_fields(item: InventoryItem, global_settings: GlobalSettings)
     )
     item.soq = calculate_soq(item)
     item.proposed_pna = item.pna + item.soq
-    item.pna_days = safe_div(item.pna, item.daily_usage_rate, 0.0)
-    item.pna_days_from_op = safe_div(item.pna - item.op, item.daily_usage_rate, 0.0)
-    item.proposed_pna_days_from_op = safe_div(
-        item.proposed_pna - item.op, item.daily_usage_rate, 0.0
-    )
-    item.no_pna_days_from_op = safe_div(0.0 - item.op, item.daily_usage_rate, 0.0)
-    item.ats_days_to_stockout = safe_div(item.on_hand, item.daily_usage_rate, 0.0)
-    item.ats_days_from_op = safe_div(item.on_hand - item.op, item.daily_usage_rate, 0.0)
+    item.pna_days = safe_div(item.pna, item.daily_usage_rate)
+    item.pna_days_from_op = safe_div(item.pna - item.op, item.daily_usage_rate)
+    item.proposed_pna_days_from_op = safe_div(item.proposed_pna - item.op, item.daily_usage_rate)
+    item.no_pna_days_from_op = safe_div(0.0 - item.op, item.daily_usage_rate)
+    item.ats_days_to_stockout = safe_div(item.on_hand, item.daily_usage_rate)
+    item.ats_days_from_op = safe_div(item.on_hand - item.op, item.daily_usage_rate)
     return item
 
 
