@@ -130,6 +130,8 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         State("inventory-graph", "figure"),
         State("lesson-snapshot-open-store", "data"),
         prevent_initial_call="initial_duplicate",
+        # The figure State makes the request ~13 KB; gzip it in the browser.
+        compress_payload=True,
     )
     def render_dashboard(
         client_data,
@@ -225,6 +227,9 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         State("inventory-graph", "figure"),
         State("lesson-snapshot-open-store", "data"),
         prevent_initial_call=True,
+        # Every tick sends the current figure (~11 KB) so the server can patch it.
+        # Dash 4.5 gzips requests over 5 KB in the browser before sending them.
+        compress_payload=True,
     )
     def advance_simulation(
         tick_request,

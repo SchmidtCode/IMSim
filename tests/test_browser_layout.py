@@ -89,15 +89,33 @@ def _switch_to_dark_grid(page):
     from playwright.sync_api import expect
 
     def is_dashboard_render(response):
-        return "_dash-update-component" in response.url and "inventory-table-shell" in (
-            response.request.post_data or ""
-        )
+        if "_dash-update-component" not in response.url:
+            return False
+        request = response.request
+        # The dashboard callback gzips its request (compress_payload), which hides
+        # the body here. With the simulator paused it's the only gzipped callback.
+        if request.headers.get("content-encoding") == "gzip":
+            return True
+        return "inventory-table-shell" in (request.post_data or "")
 
     with page.expect_response(is_dashboard_render):
         page.locator("#theme-toggle").click()
     expect(page.locator("#inventory-table-grid .ag-root-wrapper")).to_have_css(
         "background-color", "rgba(18, 31, 49, 0.96)"
     )
+
+
+def _callback_body(request) -> dict:
+    """Decode a Dash callback request, including ones gzipped by compress_payload."""
+    import gzip
+
+    raw = request.get_data()
+    if "gzip" in request.headers.get("Content-Encoding", ""):
+        raw = gzip.decompress(raw)
+    try:
+        return json.loads(raw or b"{}")
+    except ValueError:
+        return {}
 
 
 def _unlock_academy(page):
@@ -621,8 +639,7 @@ def test_completed_lesson_opens_next_lesson(browser_page, dash_app, width):
     def is_tick_request():
         if request.path != "/_dash-update-component":
             return False
-        changes = (request.get_json(silent=True) or {}).get("changedPropIds", [])
-        return "tick-request.data" in changes
+        return "tick-request.data" in _callback_body(request).get("changedPropIds", [])
 
     # The browser's clock sends one tick at a time, so a newer tick only arrives
     # once the delayed one has gone unanswered long enough to count as lost.
