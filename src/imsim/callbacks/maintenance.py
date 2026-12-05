@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 
 import dash
@@ -14,8 +15,24 @@ from .common import CallbackRegistrarContext
 def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
     app = ctx.app
 
-    @app.callback(
+    # "theme-preference-store" keeps the user's explicit choice in localStorage.
+    # Without one, the theme follows the operating system (see assets/theme.js).
+    app.clientside_callback(
+        """
+        function (preference, systemTheme) {
+            if (window.imsimTheme) {
+                return window.imsimTheme.resolve(preference, systemTheme);
+            }
+            return preference === "dark" ? "dark" : "light";
+        }
+        """,
         Output("theme-store", "data"),
+        Input("theme-preference-store", "data"),
+        Input("system-theme-store", "data"),
+    )
+
+    @app.callback(
+        Output("theme-preference-store", "data"),
         Input("theme-toggle", "n_clicks"),
         Input("academy-theme-toggle", "n_clicks"),
         State("theme-store", "data"),
@@ -24,7 +41,42 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
     def toggle_theme(_simulator_clicks, _academy_clicks, current_theme):
         return "dark" if current_theme != "dark" else "light"
 
-    @app.callback(
+    toggle_class = ctx.button_class("ghost", "theme-toggle-button button-sm")
+    theme_classes = {
+        theme: {
+            "app": f"imsim-theme theme-{theme}",
+            "toggleLabel": "Light Mode" if theme == "dark" else "Dark Mode",
+            "modalSuffix": " theme-dark" if theme == "dark" else "",
+            "grid": _grid_theme_class(theme),
+        }
+        for theme in ("light", "dark")
+    }
+    # Runs in the browser so a stored or system dark theme applies without a server round trip.
+    app.clientside_callback(
+        f"""
+        function (theme) {{
+            var current = theme === "dark" ? "dark" : "light";
+            var classes = {json.dumps(theme_classes)}[current];
+            var toggleClass = {json.dumps(toggle_class)};
+            var suffix = classes.modalSuffix;
+            document.documentElement.setAttribute("data-imsim-theme", current);
+            return [
+                classes.app,
+                current,
+                classes.toggleLabel,
+                toggleClass,
+                classes.toggleLabel,
+                toggleClass,
+                "lesson-intro-content" + suffix,
+                "imsim-modal-content" + suffix,
+                "imsim-modal-content" + suffix,
+                "imsim-modal-content custom-order-modal-content" + suffix,
+                "imsim-modal-content" + suffix,
+                classes.grid,
+                classes.grid
+            ];
+        }}
+        """,
         [
             Output("app-theme", "className"),
             Output("app-theme", "data-bs-theme"),
@@ -42,46 +94,6 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
         ],
         Input("theme-store", "data"),
     )
-    def apply_theme(theme):
-        current_theme = "dark" if theme == "dark" else "light"
-        next_label = "Light mode" if current_theme == "dark" else "Dark mode"
-        toggle_class = ctx.button_class("ghost", "theme-toggle-button button-sm")
-        grid_class = _grid_theme_class(current_theme)
-        return (
-            f"imsim-theme theme-{current_theme}",
-            current_theme,
-            next_label,
-            toggle_class,
-            next_label,
-            toggle_class,
-            (
-                "lesson-intro-content theme-dark"
-                if current_theme == "dark"
-                else "lesson-intro-content"
-            ),
-            (
-                "imsim-modal-content theme-dark"
-                if current_theme == "dark"
-                else "imsim-modal-content"
-            ),
-            (
-                "imsim-modal-content theme-dark"
-                if current_theme == "dark"
-                else "imsim-modal-content"
-            ),
-            (
-                "imsim-modal-content custom-order-modal-content theme-dark"
-                if current_theme == "dark"
-                else "imsim-modal-content custom-order-modal-content"
-            ),
-            (
-                "imsim-modal-content theme-dark"
-                if current_theme == "dark"
-                else "imsim-modal-content"
-            ),
-            grid_class,
-            grid_class,
-        )
 
     @app.callback(
         Output("reference-modal", "is_open"),

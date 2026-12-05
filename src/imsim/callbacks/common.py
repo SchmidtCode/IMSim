@@ -8,7 +8,7 @@ from dash.exceptions import PreventUpdate
 
 from ..models import default_state
 from ..repository import InvalidSessionIdError, SessionConflictError, SessionRepository
-from ..services.simulation import MaintenanceController
+from ..services.maintenance import MaintenanceController
 
 
 def _triggered_click_count(

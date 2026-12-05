@@ -1,17 +1,13 @@
 from __future__ import annotations
 
 import math
-import os
-import signal
 import threading
-import time
 import uuid
 from dataclasses import dataclass
 
 import numpy as np
 
 from ..models import InventoryItem, Receipt, ServiceMetrics, SimulationState
-from ..repository import SessionRepository
 from .asq import apply_asq_month_end
 from .planning import daily_usage_from_monthly, round_to_pack, safe_div, update_planning_fields
 from .training import (
@@ -46,8 +42,8 @@ class DayMetrics:
     inv_value_mid_add: float = 0.0
 
 
-def simulate_daily_hits(hpm: float) -> int:
-    return int(_rng().poisson(max(0.0, float(hpm))))
+def simulate_daily_hits(daily_hit_rate: float) -> int:
+    return int(_rng().poisson(max(0.0, float(daily_hit_rate))))
 
 
 def simulate_sales(avg_sale_qty: float, standard_pack: float) -> int:
@@ -62,11 +58,16 @@ def simulate_sales(avg_sale_qty: float, standard_pack: float) -> int:
 def _daily_demands(item: InventoryItem, state: SimulationState) -> list[float]:
     mode = demand_mode(state)
     if mode == "deterministic":
-        qty = max(0.0, daily_usage_from_monthly(item.usage_rate, state.global_settings.day_basis))
+        qty = max(
+            0.0,
+            daily_usage_from_monthly(item.usage_rate, state.global_settings.daily_usage_day_basis),
+        )
         return [qty] if qty > 0 else []
-    hpm = max(0.01, float(item.hits_per_month))
-    avg_sale_qty = safe_div(item.usage_rate, hpm, 0.0)
-    orders = simulate_daily_hits(daily_usage_from_monthly(hpm, state.global_settings.day_basis))
+    hits_per_month = max(0.01, float(item.hits_per_month))
+    avg_sale_qty = safe_div(item.usage_rate, hits_per_month)
+    orders = simulate_daily_hits(
+        daily_usage_from_monthly(hits_per_month, state.global_settings.daily_usage_day_basis)
+    )
     demands: list[float] = []
     for _ in range(orders):
         qty = float(simulate_sales(avg_sale_qty, item.standard_pack))
@@ -77,10 +78,10 @@ def _daily_demands(item: InventoryItem, state: SimulationState) -> list[float]:
 
 def process_item_day(item: InventoryItem, today: int, state: SimulationState) -> DayMetrics:
     metrics = DayMetrics()
-    gs = state.global_settings
-    gm = min(max(gs.gm, 0.0), 0.95)
-    realization = min(max(gs.realization, 0.5), 1.0)
-    price_multiplier = 1.0 / max(1e-9, 1.0 - gm)
+    settings = state.global_settings
+    gross_margin = min(max(settings.gross_margin, 0.0), 0.95)
+    realization = min(max(settings.realization, 0.5), 1.0)
+    price_multiplier = 1.0 / max(1e-9, 1.0 - gross_margin)
 
     due = [receipt for receipt in item.pipeline if receipt.eta_day <= today]
     if due:
@@ -121,14 +122,14 @@ def process_item_day(item: InventoryItem, today: int, state: SimulationState) ->
             metrics.orders_stockout += 1
             stockout_any = True
 
-    midpoint_oh = (on_hand_before + item.on_hand) / 2.0
-    metrics.holding_add = midpoint_oh * item.item_cost * (gs.k_cost / 365.0)
-    metrics.stockout_add = metrics.units_backordered * gs.stockout_penalty
-    metrics.inv_value_mid_add = midpoint_oh * item.item_cost
+    midpoint_on_hand = (on_hand_before + item.on_hand) / 2.0
+    metrics.holding_add = midpoint_on_hand * item.item_cost * (settings.carrying_cost_rate / 365.0)
+    metrics.stockout_add = metrics.units_backordered * settings.stockout_penalty
+    metrics.inv_value_mid_add = midpoint_on_hand * item.item_cost
     metrics.cogs_add = metrics.units_shipped * item.item_cost
     metrics.revenue_add = metrics.cogs_add * price_multiplier * realization
     item.stockout_today = stockout_any
-    update_planning_fields(item, gs)
+    update_planning_fields(item, settings)
     return metrics
 
 
@@ -203,7 +204,7 @@ def place_purchase_orders(state: SimulationState) -> dict[str, float]:
         receipt_id = str(uuid.uuid4())[:8]
         eta = int(state.day + math.ceil(max(1.0, item.lead_time)))
         item.pipeline.append(Receipt(receipt_id=receipt_id, qty=qty, eta_day=eta))
-        state.costs.ordering += state.global_settings.r_cost
+        state.costs.ordering += state.global_settings.replenishment_cost
         update_planning_fields(item, state.global_settings)
         lines += 1
         total_qty += qty
@@ -242,7 +243,7 @@ def place_custom_orders(state: SimulationState, quantities: list[float | str | N
                 eta_day=int(state.day + math.ceil(max(1.0, item.lead_time))),
             )
         )
-        state.costs.ordering += state.global_settings.r_cost
+        state.costs.ordering += state.global_settings.replenishment_cost
         update_planning_fields(item, state.global_settings)
         changed = True
     if changed:
@@ -323,70 +324,3 @@ def expedite_or_cancel_receipts(
 
 def expedite_or_cancel_receipt(state: SimulationState, receipt_id: str, action: str) -> bool:
     return expedite_or_cancel_receipts(state, [receipt_id], action) > 0
-
-
-@dataclass(slots=True)
-class MaintenanceState:
-    active: bool = False
-    at: float = 0.0
-    message: str = ""
-    closing: bool = False
-
-
-class MaintenanceController:
-    def __init__(self, repository: SessionRepository, allow_dev_shutdown: bool):
-        self._repository = repository
-        self._allow_dev_shutdown = allow_dev_shutdown
-        self._state = MaintenanceState()
-        self._lock = threading.RLock()
-        self._watchdog_started = False
-
-    def schedule_shutdown_in(self, minutes: float, message: str = "Maintenance") -> None:
-        with self._lock:
-            self._state.active = True
-            self._state.at = time.time() + max(0.0, float(minutes)) * 60.0
-            self._state.message = message
-            self._state.closing = False
-
-    def cancel_shutdown(self) -> None:
-        with self._lock:
-            self._state = MaintenanceState()
-
-    def snapshot(self) -> MaintenanceState:
-        with self._lock:
-            return MaintenanceState(
-                active=self._state.active,
-                at=self._state.at,
-                message=self._state.message,
-                closing=self._state.closing,
-            )
-
-    def gentle_stop_all_sessions(self) -> None:
-        self._repository.pause_all()
-        self._repository.persist_all()
-
-    def heartbeat(self) -> MaintenanceState:
-        state = self.snapshot()
-        if not state.active:
-            return state
-        remaining = state.at - time.time()
-        if remaining <= 0.5 and not state.closing:
-            self.gentle_stop_all_sessions()
-            with self._lock:
-                self._state.closing = True
-                state = self.snapshot()
-            if self._allow_dev_shutdown:
-                os.kill(os.getpid(), signal.SIGTERM)
-        return state
-
-    def start_watchdog_once(self) -> None:
-        if self._watchdog_started:
-            return
-        thread = threading.Thread(target=self._watchdog, daemon=True)
-        thread.start()
-        self._watchdog_started = True
-
-    def _watchdog(self) -> None:
-        while True:
-            time.sleep(1.0)
-            self.heartbeat()

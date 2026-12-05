@@ -5,7 +5,7 @@ from dash_ag_grid import AgGrid
 
 from imsim.models import Receipt, TrainingProfile
 from imsim.services import simulation as simulation_service
-from imsim.services.planning import update_gs_related_values
+from imsim.services.planning import update_settings_related_values
 from imsim.services.simulation import (
     expedite_or_cancel_receipt,
     expedite_or_cancel_receipts,
@@ -94,7 +94,7 @@ def test_tick_state_uses_deterministic_training_demand():
     state = build_level_state("level-1")
     item = state.items[0]
     opening_on_hand = item.on_hand
-    daily_usage = item.usage_rate / state.global_settings.day_basis
+    daily_usage = item.usage_rate / state.global_settings.daily_usage_day_basis
     state.is_initialized = True
 
     summary = tick_state(state)
@@ -381,7 +381,7 @@ def test_review_cycle_override_rebuilds_signal_map_lp_guide():
 
     state.global_settings.review_cycle_override_days = 11
     for item in state.items:
-        update_gs_related_values(item, state.global_settings)
+        update_settings_related_values(item, state.global_settings)
 
     refreshed = refresh_inventory_figure(state, current_figure=current_figure)
 
@@ -432,6 +432,49 @@ def test_lesson_snapshot_can_preserve_expanded_state():
 
     assert snapshot_json["props"]["id"] == "lesson-snapshot-disclosure"
     assert snapshot_json["props"]["open"] is True
+
+
+def _find_all(component, predicate) -> list:
+    found = [component] if predicate(component) else []
+    children = getattr(component, "children", None)
+    if isinstance(children, (list, tuple)):
+        for child in children:
+            found.extend(_find_all(child, predicate))
+    elif children is not None and not isinstance(children, str):
+        found.extend(_find_all(children, predicate))
+    return found
+
+
+def test_lesson_snapshots_share_one_title_and_heading_style():
+    for level_index in range(1, 20):
+        state = build_level_state(f"level-{level_index}")
+        children = html.Div(service_card_children(state))
+
+        titles = _find_all(
+            children,
+            lambda c: getattr(c, "className", None) == "panel-title",
+        )
+        assert [t.children for t in titles] == ["Lesson Snapshot"], level_index
+        headings = _find_all(
+            children,
+            lambda c: getattr(c, "className", None) == "lesson-snapshot-block",
+        )
+        assert headings, level_index
+        assert all(h.children[0].className == "panel-title-small" for h in headings), level_index
+
+
+def test_lesson_notes_do_not_reuse_the_snapshot_disclosure_id():
+    for level_index in range(1, 20):
+        state = build_level_state(f"level-{level_index}")
+        ids = [
+            c.id
+            for c in _find_all(
+                html.Div(lesson_tutorial_children(state)),
+                lambda c: isinstance(c, html.Details),
+            )
+            if getattr(c, "id", None)
+        ]
+        assert "lesson-snapshot-disclosure" not in ids, level_index
 
 
 def test_level_seven_uses_full_pna_formula_wording():
@@ -843,7 +886,7 @@ def test_emergency_bridge_lesson_tracks_temporary_review_cycle_workflow():
     state = build_level_state("level-18")
     level = academy_level("level-18")
     assert level is not None
-    assert state.global_settings.r_cycle == 7
+    assert state.global_settings.review_cycle_days == 7
     assert is_action_allowed(state, "review_cycle_override") is True
     assert is_action_allowed(state, "update_parameters") is False
     assert is_action_allowed(state, "po_overview") is True
@@ -872,7 +915,7 @@ def test_emergency_bridge_target_uses_smallest_review_cycle_that_clears_target()
         state = build_level_state("level-18")
         state.global_settings.review_cycle_override_days = review_cycle_days
         for item in state.items:
-            update_gs_related_values(item, state.global_settings)
+            update_settings_related_values(item, state.global_settings)
         included_lines = sum(1 for item in state.items if item.soq > 0)
         extended_cost = sum(item.soq * item.item_cost for item in state.items)
         return included_lines, extended_cost
@@ -893,7 +936,7 @@ def test_emergency_bridge_lesson_reflects_active_override_before_order():
 
     state.global_settings.review_cycle_override_days = 11
     for item in state.items:
-        update_gs_related_values(item, state.global_settings)
+        update_settings_related_values(item, state.global_settings)
 
     evaluation = evaluate_active_lesson(state)
 

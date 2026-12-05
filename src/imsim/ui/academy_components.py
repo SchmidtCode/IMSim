@@ -1,12 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import asdict
-
 import dash_bootstrap_components as dbc
 from dash import html
 
-from ..models import GlobalSettings, InventoryItem, SimulationState
-from ..services.planning import format_money, item_on_order, update_gs_related_values
+from ..formatting import format_money
+from ..models import SimulationState
+from ..services.planning import item_on_order, project_order_summary
 from ..services.training import (
     academy_level_status,
     academy_levels,
@@ -16,7 +15,7 @@ from ..services.training import (
     lesson_days_remaining,
     next_playable_lesson,
 )
-from .panels import _lesson_snapshot_disclosure, _lesson_snapshot_table
+from .panels import _disclosure, _lesson_snapshot_table
 
 _GLOSSARY_ENTRIES = (
     (
@@ -108,10 +107,11 @@ def _lesson_uses_day_basis(level) -> bool:
 
 
 def _lesson_day_basis_helper(state: SimulationState) -> html.Div:
-    return html.Div(
-        f"Simulator simplified month: {state.global_settings.day_basis} days",
-        className="helper-copy mb-2",
-    )
+    settings = state.global_settings
+    copy = f"Simulator simplified month: {settings.day_basis:g} days"
+    if settings.has_day_basis_overrides:
+        copy += " (some calculations use their own basis in Global Parameters)"
+    return html.Div(copy, className="helper-copy mb-2")
 
 
 def _lesson_secondary_note(
@@ -119,7 +119,7 @@ def _lesson_secondary_note(
     hint: str,
     copy: str,
 ) -> html.Details:
-    return _lesson_snapshot_disclosure(
+    return _disclosure(
         html.Div(copy, className="helper-copy mb-0"),
         label=title,
         hint=hint,
@@ -147,37 +147,14 @@ def _lesson_secondary_notes(level) -> list[html.Details]:
     return notes
 
 
-def _projected_line_summary(
-    state: SimulationState,
-    *,
-    review_cycle: int,
-) -> tuple[float, int, float, float]:
-    settings = GlobalSettings.from_dict(asdict(state.global_settings))
-    settings.r_cycle = int(review_cycle)
-    settings.review_cycle_override_days = None
-    total_soq = 0.0
-    line_count = 0
-    total_lp = 0.0
-    total_cost = 0.0
-    for source in state.items:
-        item = InventoryItem.from_dict(source.to_dict())
-        update_gs_related_values(item, settings)
-        total_soq += item.soq
-        total_lp += item.lp
-        total_cost += item.soq * item.item_cost
-        if item.soq > 0:
-            line_count += 1
-    return total_soq, line_count, total_lp, total_cost
-
-
 def _emergency_replenishment_panel(state: SimulationState, level) -> html.Div:
     normal_cycle = int(level.win_conditions.get("emergency_normal_review_cycle", 7))
     emergency_cycle = int(level.win_conditions.get("emergency_review_cycle_min", 14))
-    normal_qty, normal_lines, normal_lp, normal_cost = _projected_line_summary(
-        state, review_cycle=normal_cycle
+    normal_qty, normal_lines, normal_lp, normal_cost = project_order_summary(
+        state, review_cycle_days=normal_cycle
     )
-    emergency_qty, emergency_lines, emergency_lp, emergency_cost = _projected_line_summary(
-        state, review_cycle=emergency_cycle
+    emergency_qty, emergency_lines, emergency_lp, emergency_cost = project_order_summary(
+        state, review_cycle_days=emergency_cycle
     )
     return html.Div(
         [
@@ -423,7 +400,16 @@ def lesson_objective_children(state: SimulationState) -> list:
     children.extend(
         [
             html.Div(headline, className="lesson-objective-headline"),
-            html.Ul([html.Li(row) for row in rows], className="lesson-copy-list"),
+            html.Div(
+                [
+                    html.Span(
+                        row,
+                        className="lesson-compact-pill lesson-compact-pill-strong",
+                    )
+                    for row in rows
+                ],
+                className="lesson-copy-list lesson-compact-inline",
+            ),
         ]
     )
     return children
@@ -456,11 +442,14 @@ def lesson_compact_summary_children(state: SimulationState) -> list:
         for row in list(evaluation.metric_rows if evaluation is not None else ())
     ]
     return [
-        html.Strong("Objectives"),
+        html.Div("Objectives", className="panel-title"),
         html.Div(
             [
                 html.Span(headline, className="lesson-compact-pill lesson-compact-pill-strong"),
-                *[html.Span(row, className="lesson-compact-pill") for row in objective_rows],
+                *[
+                    html.Span(row, className="lesson-compact-pill lesson-compact-pill-strong")
+                    for row in objective_rows
+                ],
             ],
             className="lesson-compact-inline"
             + (" goals-met" if evaluation and evaluation.passed else ""),

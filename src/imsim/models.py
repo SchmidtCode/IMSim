@@ -13,6 +13,23 @@ def _bool(value: Any) -> bool:
     return bool(value)
 
 
+DEFAULT_DAY_BASIS = 30.0
+
+
+def _day_basis(value: Any) -> float:
+    """Days per month, at least 1. A missing value falls back to the default."""
+    if value in (None, ""):
+        return DEFAULT_DAY_BASIS
+    return max(1.0, float(value))
+
+
+def _day_basis_override(value: Any) -> float | None:
+    """An optional days-per-month override. None means "use the default"."""
+    if value in (None, ""):
+        return None
+    return max(1.0, float(value))
+
+
 @dataclass(slots=True)
 class AsqSettings:
     enabled: bool = True
@@ -20,6 +37,12 @@ class AsqSettings:
     include_transfers: bool = False
     max_amount_diff: float = 2500.0
     period_days: int = 30
+    # Days per month for ASQ's base OP. None uses GlobalSettings.day_basis.
+    # Read it through GlobalSettings.asq_day_basis.
+    day_basis_override: float | None = None
+
+    def __post_init__(self) -> None:
+        self.day_basis_override = _day_basis_override(self.day_basis_override)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> AsqSettings:
@@ -30,36 +53,92 @@ class AsqSettings:
             include_transfers=_bool(data.get("include_transfers", False)),
             max_amount_diff=float(data.get("max_amount_diff", 2500.0)),
             period_days=max(1, int(data.get("period_days", 30))),
+            day_basis_override=data.get("day_basis_override"),
         )
 
 
 @dataclass(slots=True)
 class GlobalSettings:
-    r_cycle: int = 14
+    review_cycle_days: int = 14
     review_cycle_override_days: int | None = None
-    day_basis: int = 30
-    r_cost: float = 8.0
-    k_cost: float = 0.18
+    # Days per month used to turn monthly usage into daily amounts.
+    # The right basis varies by calculation: CSD uses 30 for some and 28 for
+    # others. Each area below can override the default; None uses day_basis.
+    # Read the values through the *_day_basis properties, never these fields.
+    day_basis: float = DEFAULT_DAY_BASIS
+    daily_usage_day_basis_override: float | None = None
+    lead_time_day_basis_override: float | None = None
+    review_cycle_day_basis_override: float | None = None
+    replenishment_cost: float = 8.0  # "R-Cost" in the UI: cost to place one order
+    carrying_cost_rate: float = 0.18  # "K-Cost %" in the UI: annual holding cost rate
     stockout_penalty: float = 5.0
     expedite_rate: float = 0.03
-    gm: float = 0.15
+    gross_margin: float = 0.15  # "GM %" in the UI
     realization: float = 1.0
     auto_po_enabled: bool = False
     asq: AsqSettings = field(default_factory=AsqSettings)
+
+    def __post_init__(self) -> None:
+        self.day_basis = _day_basis(self.day_basis)
+        self.daily_usage_day_basis_override = _day_basis_override(
+            self.daily_usage_day_basis_override
+        )
+        self.lead_time_day_basis_override = _day_basis_override(self.lead_time_day_basis_override)
+        self.review_cycle_day_basis_override = _day_basis_override(
+            self.review_cycle_day_basis_override
+        )
+
+    # "Untested against CSD" marks a basis that still needs checking against
+    # the matching CSD calculation before a non-default value is relied on.
+
+    @property
+    def daily_usage_day_basis(self) -> float:
+        """Monthly usage and hits to daily rates. Untested against CSD."""
+        return self.daily_usage_day_basis_override or self.day_basis
+
+    @property
+    def lead_time_day_basis(self) -> float:
+        """Lead-time demand: OP, safety stock and CP. Untested against CSD."""
+        return self.lead_time_day_basis_override or self.day_basis
+
+    @property
+    def review_cycle_day_basis(self) -> float:
+        """Review-cycle demand: LP and OQ. Untested against CSD."""
+        return self.review_cycle_day_basis_override or self.day_basis
+
+    @property
+    def asq_day_basis(self) -> float:
+        """ASQ's base OP. Untested against CSD."""
+        return self.asq.day_basis_override or self.day_basis
+
+    @property
+    def has_day_basis_overrides(self) -> bool:
+        return any(
+            value is not None
+            for value in (
+                self.daily_usage_day_basis_override,
+                self.lead_time_day_basis_override,
+                self.review_cycle_day_basis_override,
+                self.asq.day_basis_override,
+            )
+        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> GlobalSettings:
         data = data or {}
         override = data.get("review_cycle_override_days")
         return cls(
-            r_cycle=int(data.get("r_cycle", 14)),
+            review_cycle_days=int(data.get("review_cycle_days", 14)),
             review_cycle_override_days=(None if override in (None, "") else max(1, int(override))),
-            day_basis=max(1, int(data.get("day_basis", 30))),
-            r_cost=float(data.get("r_cost", 8.0)),
-            k_cost=float(data.get("k_cost", 0.18)),
+            day_basis=data.get("day_basis", DEFAULT_DAY_BASIS),
+            daily_usage_day_basis_override=data.get("daily_usage_day_basis_override"),
+            lead_time_day_basis_override=data.get("lead_time_day_basis_override"),
+            review_cycle_day_basis_override=data.get("review_cycle_day_basis_override"),
+            replenishment_cost=float(data.get("replenishment_cost", 8.0)),
+            carrying_cost_rate=float(data.get("carrying_cost_rate", 0.18)),
             stockout_penalty=float(data.get("stockout_penalty", 5.0)),
             expedite_rate=float(data.get("expedite_rate", 0.03)),
-            gm=float(data.get("gm", 0.15)),
+            gross_margin=float(data.get("gross_margin", 0.15)),
             realization=float(data.get("realization", 1.0)),
             auto_po_enabled=_bool(data.get("auto_po_enabled", False)),
             asq=AsqSettings.from_dict(data.get("asq")),
@@ -208,6 +287,23 @@ class ExceptionRecord:
         )
 
 
+def log_exception(
+    state: SimulationState, code: str, message: str, item_index: int, item: InventoryItem
+) -> None:
+    state.exception_center.append(
+        ExceptionRecord(
+            day=int(state.day),
+            item_index=int(item_index),
+            code=code,
+            message=message,
+            op=float(item.op),
+            op_base_raw=float(item.op_base_raw),
+            asq=float(item.asq_last_value),
+            item_cost=float(item.item_cost),
+        )
+    )
+
+
 @dataclass(slots=True)
 class InventoryItem:
     usage_rate: float
@@ -216,7 +312,7 @@ class InventoryItem:
     safety_allowance: float
     standard_pack: float
     hits_per_month: float
-    daily_ur: float = 0.0
+    daily_usage_rate: float = 0.0
     op: float = 0.0
     lp: float = 0.0
     eoq: float = 0.0
@@ -234,12 +330,12 @@ class InventoryItem:
     op_base_raw: float = 0.0
     pna: float = 0.0
     pna_days: float = 0.0
-    pna_days_frm_op: float = 0.0
+    pna_days_from_op: float = 0.0
     soq: float = 0.0
     proposed_pna: float = 0.0
-    pro_pna_days_frm_op: float = 0.0
-    no_pna_days_frm_op: float = 0.0
-    ats_days_frm_op: float = 0.0
+    proposed_pna_days_from_op: float = 0.0
+    no_pna_days_from_op: float = 0.0
+    ats_days_from_op: float = 0.0
     ats_days_to_stockout: float = 0.0
 
     @classmethod
@@ -255,7 +351,7 @@ class InventoryItem:
             safety_allowance=float(safety_allowance),
             standard_pack=max(1.0, float(data.get("standard_pack", 1.0))),
             hits_per_month=max(0.01, float(data.get("hits_per_month", 1.0))),
-            daily_ur=float(data.get("daily_ur", 0.0)),
+            daily_usage_rate=float(data.get("daily_usage_rate", 0.0)),
             op=float(data.get("op", 0.0)),
             lp=float(data.get("lp", 0.0)),
             eoq=float(data.get("eoq", 0.0)),
@@ -273,12 +369,12 @@ class InventoryItem:
             op_base_raw=float(data.get("op_base_raw", data.get("op", 0.0))),
             pna=float(data.get("pna", 0.0)),
             pna_days=float(data.get("pna_days", 0.0)),
-            pna_days_frm_op=float(data.get("pna_days_frm_op", 0.0)),
+            pna_days_from_op=float(data.get("pna_days_from_op", 0.0)),
             soq=float(data.get("soq", 0.0)),
             proposed_pna=float(data.get("proposed_pna", 0.0)),
-            pro_pna_days_frm_op=float(data.get("pro_pna_days_frm_op", 0.0)),
-            no_pna_days_frm_op=float(data.get("no_pna_days_frm_op", 0.0)),
-            ats_days_frm_op=float(data.get("ats_days_frm_op", 0.0)),
+            proposed_pna_days_from_op=float(data.get("proposed_pna_days_from_op", 0.0)),
+            no_pna_days_from_op=float(data.get("no_pna_days_from_op", 0.0)),
+            ats_days_from_op=float(data.get("ats_days_from_op", 0.0)),
             ats_days_to_stockout=float(data.get("ats_days_to_stockout", 0.0)),
         )
 

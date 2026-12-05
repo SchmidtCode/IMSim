@@ -21,7 +21,11 @@ def _stores_and_intervals(config: IMSimConfig) -> list:
         dcc.Store(id="page-load", data=0),
         dcc.Store(id="gh-footer-store", storage_type="local", data=False),
         dcc.Store(id="upload-preview-data"),
-        dcc.Store(id="theme-store", storage_type="local", data="light"),
+        # Explicit light/dark choice, kept across visits. Empty means follow the OS.
+        dcc.Store(id="theme-preference-store", storage_type="local", data=None),
+        dcc.Store(id="system-theme-store", data=None),
+        # The theme in effect for this page, resolved in the browser.
+        dcc.Store(id="theme-store", data="light"),
         dcc.Store(id="session-revision", data=0),
         dcc.Store(id="dashboard-layout-revision", data=0),
         dcc.Store(id="dashboard-tick", data=0),

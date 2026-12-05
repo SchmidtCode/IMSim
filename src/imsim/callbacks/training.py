@@ -20,6 +20,7 @@ from ..services.training import (
     reset_progress_state,
     simulator_view_allowed,
     unlock_all_academy_levels,
+    uses_simulator_layout,
     visible_columns,
     visible_panels,
 )
@@ -42,9 +43,12 @@ def dashboard_shell_class_name(state) -> str:
         level = active_level(state)
         variant = active_layout_variant(state).replace("_", "-")
         level_class = f" lesson-level-{level.index}" if level is not None else ""
-        return f"{dashboard_class} lesson-dashboard{level_class} lesson-layout-{variant}"
+        layout_class = " simulator-layout" if uses_simulator_layout(state) else ""
+        return (
+            f"{dashboard_class} lesson-dashboard{level_class} lesson-layout-{variant}{layout_class}"
+        )
     if state.training.current_view == "simulator":
-        return f"{dashboard_class} simulator-dashboard"
+        return f"{dashboard_class} simulator-dashboard simulator-layout"
     return dashboard_class
 
 
@@ -74,7 +78,7 @@ def _dashboard_item_signature(item) -> dict[str, float]:
             "safety_allowance",
             "standard_pack",
             "hits_per_month",
-            "daily_ur",
+            "daily_usage_rate",
             "op",
             "lp",
             "eoq",
@@ -149,6 +153,11 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("asq-max-diff", "value"),
             Output("asq-period-days", "value"),
             Output("asq-include-transfers", "value"),
+            Output("day-basis-input", "value"),
+            Output("daily-usage-day-basis-input", "value"),
+            Output("lead-time-day-basis-input", "value"),
+            Output("review-cycle-day-basis-input", "value"),
+            Output("asq-day-basis-input", "value"),
             Output("review-cycle-override-input", "value"),
             Output("review-cycle-override-indicator", "children"),
             Output("review-cycle-override-indicator", "style"),
@@ -162,12 +171,12 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         override = settings.review_cycle_override_days
         override_active = override is not None
         return (
-            settings.r_cycle,
-            settings.r_cost,
-            settings.k_cost * 100.0,
+            settings.review_cycle_days,
+            settings.replenishment_cost,
+            settings.carrying_cost_rate * 100.0,
             settings.stockout_penalty,
             settings.expedite_rate * 100.0,
-            settings.gm * 100.0,
+            settings.gross_margin * 100.0,
             settings.realization * 100.0,
             settings.auto_po_enabled if is_action_allowed(state, "auto_po") else False,
             settings.asq.enabled,
@@ -175,7 +184,12 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             settings.asq.max_amount_diff,
             settings.asq.period_days,
             settings.asq.include_transfers,
-            override or settings.r_cycle,
+            settings.day_basis,
+            settings.daily_usage_day_basis_override,
+            settings.lead_time_day_basis_override,
+            settings.review_cycle_day_basis_override,
+            settings.asq.day_basis_override,
+            override or settings.review_cycle_days,
             f"Review Cycle Override Active: {override} days" if override_active else "",
             {} if override_active else {"display": "none"},
         )
@@ -521,15 +535,15 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             else "Place Guided Reorder"
         )
         graph_title = (
-            "On-hand lesson trend"
+            "On-Hand Lesson Trend"
             if level is not None and level.index == 1
             else (
-                "Fill-rate service view"
+                "Fill-Rate Service View"
                 if level is not None and level.index == 3
-                else ("Inventory signal map")
+                else ("Inventory Signal Map")
             )
         )
-        service_panel_title = "Lesson snapshot" if level is not None else "Service"
+        service_panel_title = "Lesson Snapshot" if level is not None else "Service"
         start_label, start_class = ctx.start_button_state(
             state,
             running=state.is_initialized,
@@ -586,7 +600,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             po_label,
             graph_title,
             service_panel_title,
-            "Planner grid"
+            "Inventory"
             if is_simulator or (level is not None and (level.index == 2 or level.index >= 6))
             else "Lesson items",
             ctx.panel_style("actions" in panels),

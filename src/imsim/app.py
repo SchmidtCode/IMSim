@@ -13,7 +13,7 @@ from flask import Flask, abort, jsonify, request, send_from_directory
 from .callbacks import register_callbacks
 from .config import IMSimConfig
 from .repository import InvalidSessionIdError, SessionConflictError, create_session_repository
-from .services.simulation import MaintenanceController
+from .services.maintenance import MaintenanceController
 from .ui.layout import build_layout
 
 

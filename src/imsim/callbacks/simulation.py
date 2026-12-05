@@ -21,6 +21,7 @@ from ..ui.components import (
     service_card_children,
 )
 from ..ui.grids import build_inventory_rows
+from ..ui.layout_dashboard import SIM_SPEED_MAX, SIM_SPEED_MIN, sim_speed_label
 from .common import CallbackRegistrarContext
 
 
@@ -55,8 +56,8 @@ def _start_button_view(state, ctx: CallbackRegistrarContext) -> tuple[str, str, 
     return label, class_name, terminal
 
 
-def _lesson_tick_session_revision(summary: dict[str, int], session_revision, ctx):
-    if summary.get("lesson_completed"):
+def _lesson_tick_session_revision(lesson_terminal: bool, session_revision, ctx):
+    if lesson_terminal:
         return ctx.next_session_revision(session_revision)
     return dash.no_update
 
@@ -156,16 +157,24 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         if not n_intervals:
             raise PreventUpdate
         session_id, state = ctx.require_session(client_data)
-        if not state.is_initialized or not state.items:
+        if not state.items:
             raise PreventUpdate
-        summary = tick_state(state)
-        if summary.get("lesson_completed"):
-            state.is_initialized = False
-        ctx.persist_state(session_id, state)
+
+        asq_changed = 0
+        if state.is_initialized:
+            summary = tick_state(state)
+            if summary.get("lesson_completed"):
+                state.is_initialized = False
+            ctx.persist_state(session_id, state)
+            asq_changed = summary["asq_changed"]
+        elif not ctx.lesson_terminal(state):
+            raise PreventUpdate
+        # A newer interval request can supersede the response that first completed the lesson.
+        # Return the terminal UI again without advancing or saving the session.
         feedback = dash.no_update
-        if summary["asq_changed"]:
+        if asq_changed:
             feedback = dbc.Alert(
-                f"ASQ month-end applied on {summary['asq_changed']} item(s).",
+                f"ASQ month-end applied on {asq_changed} item(s).",
                 color="info",
                 duration=4000,
             )
@@ -197,7 +206,7 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
             *immediate_ui,
             compact_summary,
             next_tick,
-            _lesson_tick_session_revision(summary, session_revision, ctx),
+            _lesson_tick_session_revision(ctx.lesson_terminal(state), session_revision, ctx),
             feedback,
             interval_disabled,
         )
@@ -275,11 +284,6 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
     def set_sim_speed(ticks_per_second):
         if ticks_per_second is None:
             raise PreventUpdate
-        ticks_per_second = max(0.5, float(ticks_per_second))
+        ticks_per_second = min(SIM_SPEED_MAX, max(SIM_SPEED_MIN, float(ticks_per_second)))
         interval_ms = int(round(1000.0 / ticks_per_second))
-        label = (
-            "1 tick/sec"
-            if abs(ticks_per_second - 1.0) < 1e-9
-            else f"{ticks_per_second:.1f} ticks/sec"
-        )
-        return interval_ms, label
+        return interval_ms, sim_speed_label(ticks_per_second)

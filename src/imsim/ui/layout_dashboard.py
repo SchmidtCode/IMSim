@@ -15,6 +15,19 @@ from .primitives import (
     toggle_field,
 )
 
+# Ticks per second. The floor allows one simulated day every four seconds.
+SIM_SPEED_MIN = 0.25
+SIM_SPEED_MAX = 6.0
+SIM_SPEED_STEP = 0.25
+SIM_SPEED_DEFAULT = 1.0
+
+
+def sim_speed_label(ticks_per_second: float) -> str:
+    if abs(ticks_per_second - 1.0) < 1e-9:
+        return "1 tick/sec"
+    return f"{ticks_per_second:g} ticks/sec"
+
+
 _GRAPH_CONFIG = {
     "responsive": True,
     "displaylogo": False,
@@ -67,6 +80,12 @@ _ASQ_CONTROLS = (
         {"value": 2500, "min_value": 0, "step": 0.01},
     ),
     ("number", "Period Days", "asq-period-days", {"value": 30, "min_value": 1}),
+    (
+        "number",
+        "Days per month",
+        "asq-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
     (
         "toggle",
         "Include transfers in ASQ",
@@ -138,11 +157,11 @@ def _command_rail_panel() -> html.Div:
                     _wrapped_action(
                         "PO Overview",
                         "po-overview-button",
-                        "dark",
+                        "secondary",
                         "po-overview-wrap",
                     ),
                     _wrapped_action(
-                        "Add / import items",
+                        "Add / Import Items",
                         "add-item-button",
                         "light",
                         "add-item-wrap",
@@ -152,6 +171,49 @@ def _command_rail_panel() -> html.Div:
                 ]
             ),
         ],
+    )
+
+
+_DAY_BASIS_OVERRIDE_CONTROLS = (
+    (
+        "number",
+        "Daily usage days/month",
+        "daily-usage-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
+        "number",
+        "Lead time demand days/month",
+        "lead-time-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
+        "number",
+        "Review cycle demand days/month",
+        "review-cycle-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+)
+
+
+def _day_basis_controls() -> html.Div:
+    return html.Div(
+        [
+            number_field(
+                "Days per month",
+                "day-basis-input",
+                value=30,
+                min_value=1,
+                step=1,
+                class_name="mb-2",
+            ),
+            html.Div(
+                "Leave an area blank to use the default days per month.",
+                className="helper-copy mb-2",
+            ),
+            *_controls(_DAY_BASIS_OVERRIDE_CONTROLS),
+        ],
+        id="day-basis-shell",
     )
 
 
@@ -196,8 +258,9 @@ def _policy_panel() -> html.Div:
         [
             html.Details(
                 [
-                    html.Summary("Global parameters"),
+                    html.Summary("Global Parameters"),
                     *_controls(_POLICY_CONTROLS),
+                    _day_basis_controls(),
                     _auto_po_controls(),
                     html.Div(id="update-params-conf", className="mt-3"),
                     action_button(
@@ -243,19 +306,19 @@ def _session_panel() -> html.Div:
                         [
                             html.Div(
                                 "Simulation speed",
-                                className="control-label session-speed-label",
+                                className="panel-title",
                             ),
                             html.Div(
-                                "1 tick/sec",
+                                sim_speed_label(SIM_SPEED_DEFAULT),
                                 id="sim-speed-readout",
                                 className="speed-readout",
                             ),
                             dcc.Slider(
                                 id="sim-speed-slider",
-                                min=0.5,
-                                max=6.0,
-                                step=0.5,
-                                value=1.0,
+                                min=SIM_SPEED_MIN,
+                                max=SIM_SPEED_MAX,
+                                step=SIM_SPEED_STEP,
+                                value=SIM_SPEED_DEFAULT,
                                 marks=None,
                                 updatemode="drag",
                                 allow_direct_input=False,
@@ -279,7 +342,7 @@ def _graph_panel() -> html.Div:
         [
             html.Div("Signal map", className="panel-label"),
             html.H3(
-                "Inventory signal map",
+                "Inventory Signal Map",
                 className="panel-title",
                 id="graph-panel-title",
             ),
@@ -331,7 +394,6 @@ def _detail_col(
     return dbc.Col(
         shell_card(
             [
-                html.Div(label, className="panel-label"),
                 html.H3(title, className="panel-title", **optional_id(title_id)),
                 html.Div(id=body_id),
             ],
@@ -458,7 +520,7 @@ def dashboard_shell() -> html.Div:
                                     _detail_col(
                                         panel_id="exceptions-panel",
                                         label="Exceptions",
-                                        title="Exception center",
+                                        title="Exception Center",
                                         body_id="exception-center-shell",
                                         lg=5,
                                     ),

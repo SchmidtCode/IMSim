@@ -136,8 +136,8 @@ def test_running_lesson_tick_does_not_rebuild_training_shell():
 
     ctx = RevisionContext()
 
-    assert _lesson_tick_session_revision({"lesson_completed": 0}, 7, ctx) is dash.no_update
-    assert _lesson_tick_session_revision({"lesson_completed": 1}, 7, ctx) == 8
+    assert _lesson_tick_session_revision(False, 7, ctx) is dash.no_update
+    assert _lesson_tick_session_revision(True, 7, ctx) == 8
 
 
 def test_lesson_dashboard_tick_does_not_remount_inventory_grid():
@@ -209,7 +209,7 @@ def test_dashboard_layout_revision_ignores_start_only_changes():
     state.day = 2
     assert _dashboard_layout_revision_update(state, initial_revision, ctx) is dash.no_update
 
-    state.global_settings.r_cycle += 1
+    state.global_settings.review_cycle_days += 1
     changed_revision = _dashboard_layout_revision_update(state, initial_revision, ctx)
     assert changed_revision["revision"] == initial_revision["revision"] + 1
 

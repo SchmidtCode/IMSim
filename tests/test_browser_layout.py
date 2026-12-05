@@ -1,10 +1,29 @@
 from __future__ import annotations
 
+import json
 import re
 from threading import Thread
 
 import pytest
 from werkzeug.serving import make_server
+
+
+def _measure_all(page, selector: str, measure: str):
+    """Run ``measure(elements)`` on the nodes currently matching ``selector``.
+
+    ``Locator.evaluate_all`` resolves the selector and runs the function in two
+    separate protocol calls. Dash can replace those nodes in between (callbacks
+    re-render the academy cards and lesson panels after load), which hands the
+    function detached nodes whose ``parentElement`` is null. Querying inside the
+    same function keeps the query and measurement in one browser turn, and
+    waiting for a match avoids measuring before Dash has rendered anything.
+    """
+    return page.wait_for_function(
+        f"""() => {{
+            const elements = [...document.querySelectorAll({json.dumps(selector)})];
+            return elements.length > 0 && {{value: ({measure})(elements)}};
+        }}"""
+    ).json_value()["value"]
 
 
 @pytest.fixture
@@ -215,12 +234,14 @@ def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_p
         expect(page.locator("#dashboard-shell")).to_have_class(
             re.compile(rf"\blesson-level-{level}\b")
         )
-        cards = page.locator(".dashboard-panel > .card").evaluate_all(
+        cards = _measure_all(
+            page,
+            ".dashboard-panel > .card",
             """elements => Object.fromEntries(elements
                 .filter(e => e.getBoundingClientRect().height > 0)
                 .map(e => { const r = e.getBoundingClientRect();
                     return [e.parentElement.id,
-                        {x: r.x, y: r.y, width: r.width, bottom: r.bottom}]; }))"""
+                        {x: r.x, y: r.y, width: r.width, bottom: r.bottom}]; }))""",
         )
         context = (level, width, cards)
         main_width = page.locator(".dashboard-main-column").bounding_box()["width"]
@@ -257,9 +278,11 @@ def test_expanded_lesson_snapshot_headers_fit(browser_page, width):
     page.locator("#lesson-intro-dismiss-button").click()
     page.locator("#lesson-snapshot-disclosure summary").click()
     expect(page.locator("#lesson-snapshot-disclosure")).to_have_attribute("open", "")
-    overflowing = page.locator("#service-panel th").evaluate_all(
+    overflowing = _measure_all(
+        page,
+        "#service-panel th",
         """headers => headers.filter(h => h.scrollWidth > h.clientWidth + 1)
-            .map(h => h.textContent)"""
+            .map(h => h.textContent)""",
     )
     assert overflowing == []
     assert errors == []
@@ -313,16 +336,16 @@ def test_academy_cards_and_actions_fit_their_containers(browser_page, width):
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(url, wait_until="networkidle")
-    overflowing = page.locator(
+    overflowing = _measure_all(
+        page,
         "#academy-menu-shell .metric-card, "
         "#academy-menu-shell .academy-card .imsim-button, "
-        "#academy-menu-shell .academy-card-formula"
-    ).evaluate_all(
+        "#academy-menu-shell .academy-card-formula",
         """elements => elements.filter(e => {
             const bounds = e.getBoundingClientRect();
             const parent = e.parentElement.getBoundingClientRect();
             return bounds.right > parent.right + 1 || bounds.left < parent.left - 1;
-        }).map(e => e.textContent)"""
+        }).map(e => e.textContent)""",
     )
     assert overflowing == []
     assert errors == []
@@ -342,7 +365,9 @@ def test_lesson_intro_formulas_fit_the_tutorial_card(browser_page, width):
         expect(modal, f"Lesson {level} at {width}px").to_be_visible()
         formulas = modal.locator(".lesson-formula-chip")
         expect(formulas.first).to_be_visible()
-        overflowing = formulas.evaluate_all(
+        overflowing = _measure_all(
+            page,
+            "#lesson-intro-modal .lesson-formula-chip",
             """elements => elements.filter(e => {
                 const bounds = e.getBoundingClientRect();
                 const parent = e.parentElement.getBoundingClientRect();
@@ -350,7 +375,7 @@ def test_lesson_intro_formulas_fit_the_tutorial_card(browser_page, width):
                 return bounds.right > parent.right - parseFloat(style.paddingRight) + 1
                     || bounds.left < parent.left + parseFloat(style.paddingLeft) - 1
                     || e.scrollWidth > e.clientWidth + 1;
-            }).map(e => ({text: e.textContent, width: e.getBoundingClientRect().width}))"""
+            }).map(e => ({text: e.textContent, width: e.getBoundingClientRect().width}))""",
         )
         assert overflowing == [], (level, width, overflowing)
         page.locator("#lesson-intro-dismiss-button").click()
@@ -404,8 +429,30 @@ def test_mobile_github_restore_button_follows_page_content(browser_page, width):
 
 
 @pytest.mark.parametrize("width", [390, 1440])
-def test_completed_lesson_opens_next_lesson(browser_page, width):
+def test_completed_lesson_opens_next_lesson(browser_page, dash_app, width):
+    from threading import Event
+
+    from flask import request
     from playwright.sync_api import expect
+
+    completion_delayed = Event()
+    overlapping_tick = Event()
+
+    @dash_app.server.after_request
+    def delay_lesson_completion(response):
+        if request.path != "/_dash-update-component":
+            return response
+        changes = (request.get_json(silent=True) or {}).get("changedPropIds", [])
+        if "interval-component.n_intervals" not in changes:
+            return response
+        if completion_delayed.is_set():
+            overlapping_tick.set()
+        elif response.is_json:
+            data = response.get_json().get("response", {})
+            if data.get("sim-status", {}).get("children") == "Status: Lesson complete":
+                completion_delayed.set()
+                overlapping_tick.wait(timeout=5)
+        return response
 
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
@@ -418,6 +465,7 @@ def test_completed_lesson_opens_next_lesson(browser_page, width):
     expect(next_lesson).to_be_visible(timeout=45000)
     next_lesson.click(timeout=5000)
     expect(page.locator("#lesson-title")).to_have_text("Basic Ordering and PNA")
+    assert overlapping_tick.is_set()
     assert errors == []
 
 
@@ -436,12 +484,20 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     page.locator("#academy-simulator-button").click()
     if width == 390:
         page.locator("#theme-toggle").click()
-    headings = page.locator(".simulator-metrics .metric-label")
-    expect(headings).to_have_count(5)
-    assert headings.evaluate_all(
-        "nodes => nodes.every(n => parseFloat(getComputedStyle(n).fontSize) >= 18)"
-    )
-    policy = page.locator("details").filter(has=page.get_by_text("Global parameters", exact=True))
+        expect(page.locator("#inventory-table-grid")).to_have_class(
+            re.compile("ag-theme-quartz-dark")
+        )
+    # Dash can replace the metric headings during a refresh. Measure the current nodes together.
+    heading_sizes = page.wait_for_function(
+        """() => {
+            const headings = document.querySelectorAll('.simulator-metrics .metric-label');
+            if (headings.length !== 5) return false;
+            return Array.from(headings, heading => parseFloat(getComputedStyle(heading).fontSize));
+        }""",
+        timeout=5000,
+    ).json_value()
+    assert min(heading_sizes) >= 18, heading_sizes
+    policy = page.locator("details").filter(has=page.get_by_text("Global Parameters", exact=True))
     assert not policy.evaluate("node => node.open")
     expect(page.locator("#apply-asq-button")).not_to_be_visible()
     policy.locator("summary").click()
@@ -466,7 +522,10 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     expect(expedite).to_be_disabled()
     grid = page.locator("#po-overview-grid")
     selection = grid.locator(".ag-header-select-all input")
-    expect(grid.get_by_text("No open purchase orders")).to_be_visible()
+    empty_orders = grid.locator(".ag-overlay-no-rows-center").filter(
+        has_text="No open purchase orders"
+    )
+    expect(empty_orders).to_be_visible()
     page.locator("#po-overview-close").click()
     page.locator("#place-custom-order-button").click()
     first_cell = page.locator("#custom-order-grid [role=gridcell]").first
@@ -484,6 +543,6 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     expect(cancel).to_be_enabled()
     expect(expedite).to_be_enabled()
     cancel.click()
-    expect(grid.get_by_text("No open purchase orders")).to_be_visible()
+    expect(empty_orders).to_be_visible()
     expect(cancel).to_be_disabled()
     assert errors == []

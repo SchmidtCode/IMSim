@@ -134,6 +134,7 @@ def number_field(
     min_value: float | int | None = None,
     max_value: float | int | None = None,
     step: float | int | None = None,
+    placeholder: str | None = None,
     class_name: str = "",
 ) -> html.Div:
     return html.Div(
@@ -146,6 +147,7 @@ def number_field(
                 min=min_value,
                 max=max_value,
                 step=step,
+                placeholder=placeholder,
                 className="control-input",
                 inputMode="decimal",
             ),
