@@ -63,7 +63,12 @@ def _lesson_tick_session_revision(lesson_terminal: bool, session_revision, ctx):
 
 
 def _inventory_table_update(state, theme_name: str, triggered_id):
-    if triggered_id == "dashboard-tick" and active_level(state) is not None:
+    # A day tick only changes row values, so the mounted grid keeps its layout and
+    # refresh_inventory_rows swaps the rows in. Rebuilding the grid here remounts it,
+    # and AG Grid paints one frame at default column widths with a horizontal
+    # scrollbar before sizeToFit and the auto page size settle. Only rebuild when
+    # the grid has nothing mounted yet.
+    if triggered_id == "dashboard-tick" and state.items:
         return dash.no_update
     return build_inventory_table(state, theme_name)
 
@@ -128,9 +133,9 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         State("user-data-store", "data"),
         prevent_initial_call=True,
     )
-    def refresh_lesson_inventory_rows(_dashboard_tick, client_data):
+    def refresh_inventory_rows(_dashboard_tick, client_data):
         state = ctx.current_state(client_data)
-        if active_level(state) is None:
+        if not state.items:
             raise PreventUpdate
         return build_inventory_rows(state)
 

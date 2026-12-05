@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import pandas as pd
 import plotly.graph_objects as go
 from dash import Patch
@@ -554,6 +556,26 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
     return fig
 
 
+# The signal map's y-axis stays centred on the OP line (0 days) at a fixed scale so
+# the chart doesn't rescale on every simulated day. It only widens, in whole steps,
+# when a point or the LP guide would otherwise fall outside the default window.
+_SIGNAL_MAP_MIN_HALF_RANGE_DAYS = 50
+_SIGNAL_MAP_RANGE_STEP_DAYS = 25
+_SIGNAL_MAP_RANGE_PAD_DAYS = 4
+
+
+def _signal_map_y_range(fig: go.Figure, guide_y: float) -> list[float]:
+    extent = abs(guide_y)
+    for trace in fig.data:
+        for value in trace.y or ():
+            if value is not None and math.isfinite(value):
+                extent = max(extent, abs(value))
+    needed = extent + _SIGNAL_MAP_RANGE_PAD_DAYS
+    step = _SIGNAL_MAP_RANGE_STEP_DAYS
+    half = max(_SIGNAL_MAP_MIN_HALF_RANGE_DAYS, math.ceil(needed / step) * step)
+    return [-half, half]
+
+
 def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
     rows = _items_frame(state.items)
     if rows.empty:
@@ -670,17 +692,19 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
         y=stockout_rows["pna_days_from_op"].tolist() if not stockout_rows.empty else [],
         selector={"name": "Stockout Today"},
     )
+    lp_y = effective_review_cycle(state.global_settings)
     _apply_signal_guides(
         fig,
         colors,
         lower_label="OP",
         upper_label=(
-            f"LP Override ({effective_review_cycle(state.global_settings)}d)"
+            f"LP Override ({lp_y}d)"
             if state.global_settings.review_cycle_override_days is not None
             else "LP"
         ),
-        upper_y=effective_review_cycle(state.global_settings),
+        upper_y=lp_y,
     )
+    fig.update_yaxes(range=_signal_map_y_range(fig, lp_y))
     return _finalize_axes(
         fig,
         colors,
@@ -819,4 +843,10 @@ def refresh_inventory_figure(
             patched["data"][index]["customdata"] = list(trace.customdata)
         if getattr(trace, "hovertemplate", None) is not None:
             patched["data"][index]["hovertemplate"] = trace.hovertemplate
+    # A fixed y range only moves when the data outgrows it; send it only then so a
+    # normal tick stays a data-only update.
+    target_y_range = target.layout.yaxis.range
+    current_y_range = (layout.get("yaxis") or {}).get("range")
+    if target_y_range is not None and list(target_y_range) != list(current_y_range or []):
+        patched["layout"]["yaxis"]["range"] = list(target_y_range)
     return patched

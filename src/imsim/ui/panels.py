@@ -37,6 +37,22 @@ def _lesson_snapshot_table(
 LESSON_SNAPSHOT_TITLE = "Lesson Snapshot"
 
 
+def _stat_list(*groups: tuple[tuple[str, str], ...]) -> html.Dl:
+    """Label/value rows that each stay on one line, so the card height never
+    depends on how wide the numbers are. Sentence-style lines rewrap as values
+    grow or shrink, which shifts the whole dashboard on every simulated day."""
+    rows = []
+    for group_index, group in enumerate(groups):
+        for row_index, (label, value) in enumerate(group):
+            class_name = "stat-row"
+            if group_index and not row_index:
+                class_name += " stat-row-group-start"
+            rows.append(
+                html.Div([html.Dt(label, title=label), html.Dd(value)], className=class_name)
+            )
+    return html.Dl(rows, className="stat-list")
+
+
 def _disclosure(
     body: html.Div,
     *,
@@ -368,27 +384,21 @@ def service_card_children(state: SimulationState, snapshot_open: bool = False) -
         ]
 
     return [
-        dbc.ListGroup(
-            [
-                dbc.ListGroupItem(
-                    f"Today: Orders {today.orders} • Stockouts {today.orders_stockout} • "
-                    f"Zero available hits "
-                    f"{today.zero_on_hand_hits}"
-                ),
-                dbc.ListGroupItem(
-                    f"Fill Rate (cumulative): {format_percent(fill_total)}  •  "
-                    f"Today: {format_percent(fill_today)}"
-                ),
-                dbc.ListGroupItem(
-                    dbc.Badge(
-                        f"Available {int(ats)} • On-order {int(on_order)} • Backorder "
-                        f"{int(backorder)}",
-                        color="secondary",
-                        pill=True,
-                    )
-                ),
-            ],
-            flush=True,
+        _stat_list(
+            (
+                ("Orders today", str(today.orders)),
+                ("Stockouts today", str(today.orders_stockout)),
+                ("Zero-available hits today", str(today.zero_on_hand_hits)),
+            ),
+            (
+                ("Fill rate, cumulative", format_percent(fill_total)),
+                ("Fill rate, today", format_percent(fill_today)),
+            ),
+            (
+                ("Available", f"{int(ats):,}"),
+                ("On order", f"{int(on_order):,}"),
+                ("Backorder", f"{int(backorder):,}"),
+            ),
         )
     ]
 
@@ -397,22 +407,15 @@ def costs_card_children(state: SimulationState) -> list:
     costs = state.costs
     total = costs.ordering + costs.holding + costs.stockout + costs.expedite
     return [
-        dbc.ListGroup(
-            [
-                dbc.ListGroupItem(f"Inventory Overhead: {format_money(total)}"),
-                dbc.ListGroupItem(
-                    " • ".join(
-                        [
-                            f"Ordering {format_money(costs.ordering)}",
-                            f"Holding {format_money(costs.holding)}",
-                            f"Stockout {format_money(costs.stockout)}",
-                            f"Expedite {format_money(costs.expedite)}",
-                        ]
-                    )
-                ),
-                dbc.ListGroupItem(f"Receipts Booked: {format_money(costs.purchases)}"),
-            ],
-            flush=True,
+        _stat_list(
+            (("Inventory overhead", format_money(total)),),
+            (
+                ("Ordering", format_money(costs.ordering)),
+                ("Holding", format_money(costs.holding)),
+                ("Stockout", format_money(costs.stockout)),
+                ("Expedite", format_money(costs.expedite)),
+            ),
+            (("Receipts booked", format_money(costs.purchases)),),
         )
     ]
 
@@ -426,18 +429,17 @@ def sales_card_children(state: SimulationState) -> list:
     after_pct = None if sales.revenue <= 0 else 100.0 * after_overhead / sales.revenue
 
     return [
-        dbc.ListGroup(
-            [
-                dbc.ListGroupItem(f"Sales: {format_money(sales.revenue)}"),
-                dbc.ListGroupItem(
-                    f"COGS {format_money(sales.cogs)} • "
-                    f"GM$ {format_money(gross)} • GM% {format_percent(gross_pct)}"
-                ),
-                dbc.ListGroupItem(
-                    f"After overhead {format_money(after_overhead)} • {format_percent(after_pct)}"
-                ),
-            ],
-            flush=True,
+        _stat_list(
+            (("Sales", format_money(sales.revenue)),),
+            (
+                ("COGS", format_money(sales.cogs)),
+                ("Gross margin", format_money(gross)),
+                ("Gross margin %", format_percent(gross_pct)),
+            ),
+            (
+                ("After overhead", format_money(after_overhead)),
+                ("After overhead %", format_percent(after_pct)),
+            ),
         )
     ]
 

@@ -49,6 +49,8 @@
   --imsim-size-lesson-grid-max: 42rem;
   --imsim-size-lesson-grid-body-compact: 7rem;
   --imsim-space-panel-gap: 0.75rem;
+  --imsim-space-stat-row: 0.3rem;
+  --imsim-space-stat-group: 0.55rem;
   --imsim-space-card-gap: 0.85rem;
   --imsim-space-panel-pad: 0.95rem;
   --imsim-space-panel-pad-compact: 0.85rem;
@@ -474,7 +476,46 @@ body {
   line-height: 1.38;
 }
 
-.lesson-intro-grid .lesson-service-table {
+.lesson-intro-grid /* Label/value rows for the Service, Costs, and Sales cards. Every row stays on
+   one line so the card height cannot change when a simulated day changes the
+   numbers; the label truncates instead of wrapping. */
+.stat-list {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: var(--imsim-space-stat-row);
+}
+
+.stat-row-group-start {
+  margin-top: var(--imsim-space-stat-group);
+  padding-top: calc(var(--imsim-space-stat-group) + var(--imsim-space-stat-row));
+  border-top: 1px solid var(--imsim-line);
+}
+
+.stat-row dt {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--imsim-muted);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stat-row dd {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--imsim-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lesson-service-table {
   table-layout: fixed;
   width: 100%;
 }

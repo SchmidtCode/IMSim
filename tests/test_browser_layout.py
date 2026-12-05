@@ -167,6 +167,98 @@ def test_planner_grid_has_readable_rows_and_headers(browser_page, width):
     assert errors == []
 
 
+def test_simulator_inventory_grid_survives_day_ticks(browser_page):
+    """Day ticks swap row data into the mounted grid instead of remounting it.
+
+    A remount paints a frame at default column widths with a horizontal scrollbar
+    before sizeToFit settles, which shows up as a flash on every simulated day.
+    The full simulator column set can overflow the grid, so a steady horizontal
+    scroller is expected; what must not happen is any change to it during a tick.
+    The Service, Costs, and Sales cards and the signal map's y scale must hold too.
+    """
+    from playwright.sync_api import expect
+
+    page, url, errors = browser_page
+    page.set_viewport_size({"width": 1440, "height": 1000})
+    page.goto(url, wait_until="networkidle")
+    _unlock_academy(page)
+    page.locator("#academy-simulator-button").click()
+    page.locator("#inventory-table-grid .ag-center-cols-container .ag-row").first.wait_for()
+    layout_signature = """() => {
+        const grid = document.querySelector('#inventory-table-grid');
+        const bar = grid?.querySelector('.ag-body-horizontal-scroll');
+        const columns = grid?.querySelector('.ag-center-cols-container');
+        const insights = document.querySelector('.dashboard-insights-row');
+        const plot = document.querySelector('#inventory-graph .js-plotly-plot');
+        const yRange = plot?._fullLayout?.yaxis?.range;
+        if (!bar || !columns || !insights || !yRange) return 'missing';
+        return [
+            bar.className,
+            bar.checkVisibility(),
+            Math.round(bar.getBoundingClientRect().height),
+            Math.round(columns.getBoundingClientRect().width),
+            // Service, Costs, and Sales sit above the grid; a height change there
+            // shifts the whole page on every tick.
+            Math.round(insights.getBoundingClientRect().height),
+            // The signal map keeps a fixed y window unless points leave it.
+            yRange.map(Math.round).join(':'),
+        ].join('|');
+    }"""
+    # AG Grid finishes sizing a moment after the first rows paint; wait for it to settle.
+    page.wait_for_function(
+        f"""() => {{
+            const now = ({layout_signature})();
+            const settled = now === window.__imsimLastSignature;
+            window.__imsimLastSignature = now;
+            return settled;
+        }}""",
+        polling=300,
+    )
+    page.evaluate(
+        f"""() => {{
+            const signature = {layout_signature};
+            const grid = document.querySelector('#inventory-table-grid');
+            grid.dataset.tickProbe = 'mounted';
+            window.__imsimGridRows = grid.querySelector('.ag-body').textContent;
+            window.__imsimBaseline = signature();
+            window.__imsimLayoutChanges = [];
+            const sample = () => {{
+                const now = signature();
+                if (now !== window.__imsimBaseline) window.__imsimLayoutChanges.push(now);
+                window.__imsimScrollProbe = requestAnimationFrame(sample);
+            }};
+            sample();
+        }}"""
+    )
+
+    initial_day = page.locator("#day-display").inner_text()
+    page.locator("#start-button").click()
+    expect(page.locator("#day-display")).not_to_have_text(initial_day, timeout=10000)
+    # Let a few more ticks land so the probe sees several refreshes.
+    page.wait_for_function(
+        """() => document.querySelector('#inventory-table-grid .ag-body')
+            ?.textContent !== window.__imsimGridRows""",
+        timeout=10000,
+    )
+    page.wait_for_timeout(2500)
+    page.locator("#start-button").click()
+    expect(page.locator("#start-button")).to_have_text("Resume Simulation")
+
+    probe = page.evaluate(
+        """() => {
+            cancelAnimationFrame(window.__imsimScrollProbe);
+            return {
+                sameGrid:
+                    document.querySelector('#inventory-table-grid')?.dataset.tickProbe ===
+                    'mounted',
+                layoutChanges: [...new Set(window.__imsimLayoutChanges)],
+            };
+        }"""
+    )
+    assert probe == {"sameGrid": True, "layoutChanges": []}
+    assert errors == []
+
+
 @pytest.mark.parametrize("width,height", [(390, 844), (820, 844), (1440, 844), (1440, 1000)])
 def test_github_card_stays_in_viewport_when_scrolling(browser_page, width, height):
     page, url, errors = browser_page
@@ -306,28 +398,36 @@ def test_hidden_github_card_can_be_restored_after_reload(browser_page):
 
 
 @pytest.mark.parametrize("width", [590, 768, 800, 990, 1440])
-def test_simulator_service_badge_stays_inside_card(browser_page, width):
+def test_simulator_metric_rows_stay_inside_cards(browser_page, width):
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(url, wait_until="networkidle")
     _unlock_academy(page)
     page.locator("#academy-simulator-button").click()
-    # Dash may replace service-card children after the simulator becomes visible.
+    # Dash may replace the card children after the simulator becomes visible.
     # Query and measure the current nodes in one browser turn, without a stale handle.
-    bounds = page.wait_for_function(
+    problems = page.wait_for_function(
         """() => {
-            const card = document.querySelector('#service-panel > .card');
-            const badge = card?.querySelector('.badge');
-            if (!badge || !badge.checkVisibility()) return false;
-            return {
-                badge: badge.getBoundingClientRect().toJSON(),
-                card: card.getBoundingClientRect().toJSON(),
-                overflow: badge.scrollWidth - badge.clientWidth
-            };
+            const panels = ['#service-panel', '#costs-panel', '#sales-panel'];
+            const problems = [];
+            for (const panel of panels) {
+                const card = document.querySelector(`${panel} > .card`);
+                const rows = card ? [...card.querySelectorAll('.stat-row')] : [];
+                if (!rows.length || !rows[0].checkVisibility()) return false;
+                const cardBox = card.getBoundingClientRect();
+                for (const row of rows) {
+                    const box = row.getBoundingClientRect();
+                    const value = row.querySelector('dd').getBoundingClientRect();
+                    const lineHeight = parseFloat(getComputedStyle(row).lineHeight);
+                    if (value.right > cardBox.right + 0.5 || value.height > lineHeight * 1.5) {
+                        problems.push(`${panel}: ${row.innerText}`);
+                    }
+                }
+            }
+            return {value: problems};
         }"""
-    ).json_value()
-    assert bounds["badge"]["right"] <= bounds["card"]["right"], bounds
-    assert bounds["overflow"] <= 1, bounds
+    ).json_value()["value"]
+    assert problems == []
     assert errors == []
 
 

@@ -1085,3 +1085,56 @@ def test_fill_gauge_uses_only_orders_in_last_30_days_after_reload():
     labels = _component_text(build_kpi_strip(type(state).from_dict(legacy)))
     assert "68.0%" in labels
     assert any("Collecting 30-day history" in label for label in labels)
+
+
+def _signal_map_range(state):
+    return list(build_inventory_figure(state).layout.yaxis.range)
+
+
+def _set_signal_extent(state, days: float) -> None:
+    for item in state.items:
+        item.pna_days_from_op = 5.0
+        item.proposed_pna_days_from_op = 5.0
+        item.ats_days_from_op = 2.0
+        item.no_pna_days_from_op = -10.0
+    state.items[0].no_pna_days_from_op = days
+
+
+def test_signal_map_y_axis_holds_a_fixed_window_centred_on_op():
+    state = build_simulator_state()
+    _set_signal_extent(state, -10.0)
+    assert _signal_map_range(state) == [-50, 50]
+
+    # Points moving around inside the window must not rescale the chart.
+    _set_signal_extent(state, -44.0)
+    assert _signal_map_range(state) == [-50, 50]
+
+
+def test_signal_map_y_axis_widens_in_whole_steps_when_points_leave_the_window():
+    state = build_simulator_state()
+    _set_signal_extent(state, -54.0)
+    assert _signal_map_range(state) == [-75, 75]
+
+    _set_signal_extent(state, 90.0)
+    assert _signal_map_range(state) == [-100, 100]
+
+
+def test_signal_map_tick_patch_only_sends_the_y_range_when_it_changes():
+    state = build_simulator_state()
+    _set_signal_extent(state, -10.0)
+    current_figure = build_inventory_figure(state).to_plotly_json()
+
+    _set_signal_extent(state, -30.0)
+    steady = refresh_inventory_figure(state, current_figure=current_figure)
+    assert isinstance(steady, Patch)
+    assert not any(op["location"][0] == "layout" for op in steady.to_plotly_json()["operations"])
+
+    _set_signal_extent(state, -60.0)
+    widened = refresh_inventory_figure(state, current_figure=current_figure)
+    assert isinstance(widened, Patch)
+    range_ops = [
+        op
+        for op in widened.to_plotly_json()["operations"]
+        if op["location"] == ["layout", "yaxis", "range"]
+    ]
+    assert [op["params"]["value"] for op in range_ops] == [[-75, 75]]

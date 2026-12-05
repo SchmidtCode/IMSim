@@ -140,20 +140,26 @@ def test_running_lesson_tick_does_not_rebuild_training_shell():
     assert _lesson_tick_session_revision(True, 7, ctx) == 8
 
 
-def test_lesson_dashboard_tick_does_not_remount_inventory_grid():
+def test_dashboard_tick_does_not_remount_inventory_grid():
+    # Remounting the grid on a tick flashes default column widths and a horizontal
+    # scrollbar for a frame, so ticks must leave the mounted grid alone in every view.
     state = build_level_state("level-3")
     simulator_state = build_simulator_state()
 
     initial_table = _inventory_table_update(state, "light", "dashboard-layout-revision")
+    initial_simulator_table = _inventory_table_update(
+        simulator_state, "light", "dashboard-layout-revision"
+    )
     lesson_tick = _inventory_table_update(state, "light", "dashboard-tick")
     simulator_tick = _inventory_table_update(simulator_state, "light", "dashboard-tick")
 
     assert isinstance(initial_table, AgGrid)
+    assert isinstance(initial_simulator_table, AgGrid)
     assert lesson_tick is dash.no_update
-    assert isinstance(simulator_tick, AgGrid)
+    assert simulator_tick is dash.no_update
 
 
-def test_lesson_inventory_grid_rows_refresh_on_dashboard_tick(dash_app):
+def test_inventory_grid_rows_refresh_on_dashboard_tick(dash_app):
     spec = _find_callback(dash_app, [("inventory-table-grid", "rowData")])
 
     assert _input_pairs(spec) == {("dashboard-tick", "data")}
