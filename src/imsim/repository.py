@@ -6,6 +6,7 @@ import re
 import tempfile
 import time
 from abc import ABC, abstractmethod
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -31,6 +32,10 @@ _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 _WINDOWS_REPLACE_ATTEMPTS = 5
 _WINDOWS_REPLACE_RETRY_DELAY_SECONDS = 0.05
 _SESSION_LOCKS_GUARD = RLock()
+# Session files start with the revision (SimulationState's first field), so a save
+# can check it from the first bytes instead of parsing the whole file.
+_REVISION_PREFIX_RE = re.compile(rb'\A\s*\{\s*"revision"\s*:\s*(-?\d+)')
+_REVISION_PREFIX_BYTES = 64
 
 
 def normalize_session_id(session_id: str) -> str:
@@ -98,9 +103,15 @@ class SessionStateRecord(Base):
 
 
 class FileSessionRepository(SessionRepository):
+    """One JSON file per session.
+
+    Each session has its own lock (``session_lock``), so requests for different
+    sessions read and write their files in parallel instead of queueing behind
+    one repository-wide lock.
+    """
+
     def __init__(self, config: IMSimConfig):
         self._config = config
-        self._lock = RLock()
         self._session_dir = Path(config.session_dir)
         self._session_dir.mkdir(parents=True, exist_ok=True)
 
@@ -109,55 +120,73 @@ class FileSessionRepository(SessionRepository):
 
     def get_or_create(self, session_id: str) -> SimulationState:
         session_id = normalize_session_id(session_id)
-        with self._lock:
+        with self.session_lock(session_id):
             path = self.path_for(session_id)
+            # A freshly parsed state belongs to the caller alone, so no copy is needed.
             state = self._load_path(path)
             if state is None:
                 state = default_state()
                 state.revision = 1
-                self._write_path(path, state)
-            return state.clone()
+                self._write_path(path, state.to_dict())
+            return state
 
     def save(self, session_id: str, state: SimulationState) -> None:
         session_id = normalize_session_id(session_id)
-        with self._lock:
+        with self.session_lock(session_id):
             path = self.path_for(session_id)
-            current = self._load_path(path)
-            if current is None:
+            current_revision = self._stored_revision(path)
+            if current_revision is None:
                 if state.revision > 0:
                     raise SessionConflictError(f"Session {session_id} no longer exists.")
-                snapshot = state.clone()
-                snapshot.revision = 1
-                self._write_path(path, snapshot)
-                state.revision = snapshot.revision
-                return
-            if current.revision != state.revision:
+                next_revision = 1
+            elif current_revision != state.revision:
                 raise SessionConflictError(
                     f"Session {session_id} changed from revision "
-                    f"{state.revision} to {current.revision}."
+                    f"{state.revision} to {current_revision}."
                 )
-            snapshot = state.clone()
-            snapshot.revision = current.revision + 1
-            self._write_path(path, snapshot)
-            state.revision = snapshot.revision
+            else:
+                next_revision = current_revision + 1
+            data = state.to_dict()
+            data["revision"] = next_revision
+            self._write_path(path, data)
+            state.revision = next_revision
 
     def pause_all(self) -> None:
-        with self._lock:
-            for path in self._session_dir.glob("*.json"):
+        for path in self._session_dir.glob("*.json"):
+            try:
+                lock = self.session_lock(path.stem)
+            except InvalidSessionIdError:
+                continue
+            with lock:
                 state = self._load_path(path)
                 if state is None:
                     continue
                 state.is_initialized = False
                 state.revision += 1
-                self._write_path(path, state)
+                self._write_path(path, state.to_dict())
 
     def _load_path(self, path: Path) -> SimulationState | None:
-        if not path.exists():
+        try:
+            with path.open("r", encoding="utf-8") as handle:
+                return SimulationState.from_dict(json.load(handle))
+        except FileNotFoundError:
             return None
-        with path.open("r", encoding="utf-8") as handle:
-            return SimulationState.from_dict(json.load(handle))
 
-    def _write_path(self, path: Path, state: SimulationState) -> None:
+    def _stored_revision(self, path: Path) -> int | None:
+        """Return the revision on disk, or None when the session file doesn't exist."""
+        try:
+            with path.open("rb") as handle:
+                prefix = handle.read(_REVISION_PREFIX_BYTES)
+        except FileNotFoundError:
+            return None
+        match = _REVISION_PREFIX_RE.match(prefix)
+        if match is not None:
+            return max(0, int(match.group(1)))
+        # Files written in another key order fall back to a full parse.
+        state = self._load_path(path)
+        return None if state is None else state.revision
+
+    def _write_path(self, path: Path, data: dict[str, Any]) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp_path: Path | None = None
         try:
@@ -169,7 +198,7 @@ class FileSessionRepository(SessionRepository):
                 suffix=".tmp",
                 delete=False,
             ) as handle:
-                json.dump(state.to_dict(), handle, indent=2)
+                json.dump(data, handle, indent=2)
                 handle.flush()
                 os.fsync(handle.fileno())
                 tmp_path = Path(handle.name)
@@ -204,11 +233,19 @@ class DatabaseSessionRepository(SessionRepository):
         )
         self._initialize_schema()
         self._session_factory = sessionmaker(self._engine, expire_on_commit=False)
-        self._lock = RLock()
+        # SQLite allows one writer at a time, so this process serializes its own
+        # writes rather than waiting on "database is locked". Other databases handle
+        # concurrent sessions themselves; per-session locks are enough there.
+        self._sqlite_lock = RLock() if self._engine.dialect.name == "sqlite" else None
+
+    def _guard(self, session_id: str | None = None) -> AbstractContextManager:
+        if self._sqlite_lock is not None:
+            return self._sqlite_lock
+        return self.session_lock(session_id) if session_id else nullcontext()
 
     def get_or_create(self, session_id: str) -> SimulationState:
         session_id = normalize_session_id(session_id)
-        with self._lock, self._session_factory() as session:
+        with self._guard(session_id), self._session_factory() as session:
             record = session.get(SessionStateRecord, session_id)
             if record is None:
                 state = default_state()
@@ -223,7 +260,7 @@ class DatabaseSessionRepository(SessionRepository):
                 )
                 try:
                     session.commit()
-                    return state.clone()
+                    return state
                 except IntegrityError:
                     session.rollback()
                     record = session.get(SessionStateRecord, session_id)
@@ -233,15 +270,15 @@ class DatabaseSessionRepository(SessionRepository):
 
     def save(self, session_id: str, state: SimulationState) -> None:
         session_id = normalize_session_id(session_id)
-        with self._lock, self._session_factory() as session:
+        with self._guard(session_id), self._session_factory() as session:
             if state.revision <= 0:
-                snapshot = state.clone()
-                snapshot.revision = 1
+                data = state.to_dict()
+                data["revision"] = 1
                 session.add(
                     SessionStateRecord(
                         session_id=session_id,
-                        state_json=snapshot.to_dict(),
-                        revision=snapshot.revision,
+                        state_json=data,
+                        revision=1,
                         updated_at=datetime.now(UTC),
                     )
                 )
@@ -252,10 +289,11 @@ class DatabaseSessionRepository(SessionRepository):
                     raise SessionConflictError(
                         f"Session {session_id} was created concurrently."
                     ) from exc
-                state.revision = snapshot.revision
+                state.revision = 1
                 return
-            snapshot = state.clone()
-            snapshot.revision = state.revision + 1
+            next_revision = state.revision + 1
+            data = state.to_dict()
+            data["revision"] = next_revision
             result = session.execute(
                 update(SessionStateRecord)
                 .where(
@@ -263,8 +301,8 @@ class DatabaseSessionRepository(SessionRepository):
                     SessionStateRecord.revision == state.revision,
                 )
                 .values(
-                    state_json=snapshot.to_dict(),
-                    revision=snapshot.revision,
+                    state_json=data,
+                    revision=next_revision,
                     updated_at=datetime.now(UTC),
                 )
             )
@@ -274,10 +312,10 @@ class DatabaseSessionRepository(SessionRepository):
                     f"Session {session_id} changed from revision {state.revision}."
                 )
             session.commit()
-            state.revision = snapshot.revision
+            state.revision = next_revision
 
     def pause_all(self) -> None:
-        with self._lock, self._session_factory() as session:
+        with self._guard(), self._session_factory() as session:
             records = session.scalars(select(SessionStateRecord)).all()
             for record in records:
                 state = self._state_from_record(record)

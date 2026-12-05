@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -127,6 +129,56 @@ def test_file_repository_retries_transient_replace_denial(test_config, monkeypat
 
     assert attempts == 2
     assert repo.get_or_create("flaky").day == 12
+
+
+def test_file_repository_saves_to_other_sessions_while_one_is_writing(test_config, monkeypatch):
+    """A slow write for one session must not hold up another session's save."""
+    repo = FileSessionRepository(test_config)
+    alpha = repo.get_or_create("alpha")
+    beta = repo.get_or_create("beta")
+    alpha_writing = threading.Event()
+    release_alpha = threading.Event()
+    original_write = FileSessionRepository._write_path
+
+    def slow_alpha_write(self, path, data):
+        if path.stem == "alpha":
+            alpha_writing.set()
+            assert release_alpha.wait(10)
+        original_write(self, path, data)
+
+    monkeypatch.setattr(FileSessionRepository, "_write_path", slow_alpha_write)
+    alpha_thread = threading.Thread(target=repo.save, args=("alpha", alpha))
+    alpha_thread.start()
+    try:
+        assert alpha_writing.wait(5)
+        beta.day = 7
+        beta_thread = threading.Thread(target=repo.save, args=("beta", beta))
+        beta_thread.start()
+        beta_thread.join(timeout=5)
+        assert not beta_thread.is_alive()
+    finally:
+        release_alpha.set()
+        alpha_thread.join(timeout=5)
+    assert repo.get_or_create("beta").day == 7
+    assert repo.get_or_create("alpha").revision == 2
+
+
+def test_file_repository_checks_revision_when_it_is_not_first_in_the_file(test_config):
+    """Session files written in another key order still get the revision check."""
+    repo = FileSessionRepository(test_config)
+    state = repo.get_or_create("reordered")
+    path = repo.path_for("reordered")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["revision"] = 5
+    reordered = {key: value for key, value in data.items() if key != "revision"}
+    reordered["revision"] = 5
+    path.write_text(json.dumps(reordered), encoding="utf-8")
+
+    with pytest.raises(SessionConflictError):
+        repo.save("reordered", state)
+    state.revision = 5
+    repo.save("reordered", state)
+    assert repo.get_or_create("reordered").revision == 6
 
 
 def test_database_repository_persists_state(tmp_path):
