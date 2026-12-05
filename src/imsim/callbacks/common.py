@@ -5,6 +5,7 @@ from typing import Any
 
 import dash
 from dash.exceptions import PreventUpdate
+from flask import g, has_request_context
 
 from ..models import default_state
 from ..repository import InvalidSessionIdError, SessionConflictError, SessionRepository
@@ -19,6 +20,15 @@ def _triggered_click_count(
     return int(click_map.get(triggered_id) or 0)
 
 
+_HELD_SESSION_LOCKS = "imsim_held_session_locks"
+
+
+def release_session_locks(_exc: BaseException | None = None) -> None:
+    """Release every session lock this request took through ``require_session``."""
+    for lock in reversed(g.pop(_HELD_SESSION_LOCKS, [])):
+        lock.release()
+
+
 @dataclass(slots=True)
 class CallbackRegistrarContext:
     app: dash.Dash
@@ -30,9 +40,24 @@ class CallbackRegistrarContext:
         if not session_id:
             raise PreventUpdate
         try:
+            self.hold_session_lock(session_id)
             return session_id, self.repository.get_or_create(session_id)
         except InvalidSessionIdError as exc:
             raise PreventUpdate from exc
+
+    def hold_session_lock(self, session_id: str) -> None:
+        """Hold the session's lock until the current request ends.
+
+        Callbacks load a session, change it and save it. Holding the lock for the
+        whole request makes that read-modify-write atomic against other requests in
+        this process, such as a simulation tick racing a button click.
+        ``release_session_locks`` lets go of it when the request tears down.
+        """
+        if not has_request_context():
+            return
+        lock = self.repository.session_lock(session_id)
+        lock.acquire()
+        g.setdefault(_HELD_SESSION_LOCKS, []).append(lock)
 
     def persist_state(self, session_id: str, state) -> None:
         try:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from dash import Patch, html
 from dash_ag_grid import AgGrid
 
@@ -1138,3 +1139,33 @@ def test_signal_map_tick_patch_only_sends_the_y_range_when_it_changes():
         if op["location"] == ["layout", "yaxis", "range"]
     ]
     assert [op["params"]["value"] for op in range_ops] == [[-75, 75]]
+
+
+@pytest.mark.parametrize("level_id", ["level-1", "level-2", "level-3", "level-17", None])
+def test_tick_patch_carries_the_same_data_as_a_full_build(level_id):
+    # Ticks patch the figure from cheap trace data instead of building a go.Figure.
+    # The patched values must match what a full build would draw.
+    state = build_level_state(level_id) if level_id else build_simulator_state()
+    current_figure = build_inventory_figure(state).to_plotly_json()
+    state.is_initialized = True
+    if level_id:
+        state.training.lesson_status = "running"
+    for _ in range(4):
+        tick_state(state)
+
+    patch = refresh_inventory_figure(state, current_figure=current_figure)
+    rebuilt = build_inventory_figure(state).to_plotly_json()
+
+    assert isinstance(patch, Patch)
+    operations = patch.to_plotly_json()["operations"]
+    assert operations
+    for operation in operations:
+        location = operation["location"]
+        if location[0] != "data":
+            continue
+        _data, index, key = location
+        expected = rebuilt["data"][index][key]
+        actual = operation["params"]["value"]
+        if isinstance(expected, tuple):
+            expected = list(expected)
+        assert actual == expected, (level_id, index, key)

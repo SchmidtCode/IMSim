@@ -511,3 +511,43 @@ def test_responses_include_security_headers(client):
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert response.headers["Permissions-Policy"] == "camera=(), geolocation=(), microphone=()"
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+
+
+def test_session_lock_is_shared_per_session(test_config):
+    repository = FileSessionRepository(test_config)
+
+    assert repository.session_lock("alpha") is repository.session_lock("alpha")
+    assert repository.session_lock("alpha") is not repository.session_lock("beta")
+    with pytest.raises(InvalidSessionIdError):
+        repository.session_lock("../bad")
+
+
+def test_callback_session_lock_is_held_until_the_request_ends(test_config):
+    import threading
+
+    from imsim.callbacks.common import CallbackRegistrarContext, release_session_locks
+
+    app = create_app(test_config)
+    repository = app.server.extensions["imsim_repository"]
+    ctx = CallbackRegistrarContext(app=app, repository=repository, maintenance=None)
+    lock = repository.session_lock("locked-session")
+
+    def free_from_another_thread() -> bool:
+        result = []
+
+        def probe():
+            acquired = lock.acquire(blocking=False)
+            if acquired:
+                lock.release()
+            result.append(acquired)
+
+        thread = threading.Thread(target=probe)
+        thread.start()
+        thread.join()
+        return result[0]
+
+    with app.server.test_request_context("/_dash-update-component", method="POST"):
+        ctx.require_session({"uuid": "locked-session"})
+        assert not free_from_another_thread()
+        release_session_locks()
+        assert free_from_another_thread()

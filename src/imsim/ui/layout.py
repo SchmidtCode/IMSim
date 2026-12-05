@@ -11,7 +11,7 @@ from .layout_academy import (
     lesson_shell,
     reference_modal,
 )
-from .layout_dashboard import dashboard_shell
+from .layout_dashboard import SIM_SPEED_DEFAULT, dashboard_shell, sim_pace
 from .layout_modals import add_item_modal, custom_order_modal, po_overview_modal
 
 
@@ -33,7 +33,18 @@ def _stores_and_intervals(config: IMSimConfig) -> list:
         dcc.Store(id="view-scroll-store"),
         dcc.Store(id="view-scroll-sink"),
         dcc.Store(id="page-lifecycle-store", data={"active": True, "reason": "initial"}),
-        dcc.Interval(id="interval-component", interval=1000, disabled=True),
+        # The simulation clock. A clientside gate (assets/sim_clock.js) turns its
+        # fires into tick-request, one at a time; the server answers on tick-ack.
+        dcc.Interval(
+            id="interval-component",
+            interval=sim_pace(SIM_SPEED_DEFAULT)["interval_ms"],
+            disabled=True,
+        ),
+        dcc.Store(id="sim-pace", data=sim_pace(SIM_SPEED_DEFAULT)),
+        dcc.Store(id="tick-request"),
+        dcc.Store(id="tick-ack"),
+        dcc.Store(id="tick-clock-sink"),
+        dcc.Store(id="inventory-rows-store"),
         dcc.Interval(
             id="shutdown-poll",
             interval=1000,

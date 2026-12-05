@@ -118,20 +118,25 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
         if not session_id:
             return jsonify({"ok": False, "reason": "missing_session"}), 400
 
+        try:
+            session_lock = repository.session_lock(session_id)
+        except InvalidSessionIdError:
+            return jsonify({"ok": False, "reason": "invalid_session"}), 400
         for _ in range(3):
-            try:
-                state = repository.get_or_create(session_id)
-            except InvalidSessionIdError:
-                return jsonify({"ok": False, "reason": "invalid_session"}), 400
-            if not state.is_initialized:
-                response = jsonify({"ok": True, "paused": False})
-                response.headers["Cache-Control"] = "no-store"
-                return response
-            state.is_initialized = False
-            try:
-                repository.save(session_id, state)
-            except InvalidSessionIdError, SessionConflictError:
-                continue
+            with session_lock:
+                try:
+                    state = repository.get_or_create(session_id)
+                except InvalidSessionIdError:
+                    return jsonify({"ok": False, "reason": "invalid_session"}), 400
+                if not state.is_initialized:
+                    response = jsonify({"ok": True, "paused": False})
+                    response.headers["Cache-Control"] = "no-store"
+                    return response
+                state.is_initialized = False
+                try:
+                    repository.save(session_id, state)
+                except InvalidSessionIdError, SessionConflictError:
+                    continue
             response = jsonify({"ok": True, "paused": True})
             response.headers["Cache-Control"] = "no-store"
             return response

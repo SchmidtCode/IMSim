@@ -30,6 +30,7 @@ class InvalidSessionIdError(ValueError):
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 _WINDOWS_REPLACE_ATTEMPTS = 5
 _WINDOWS_REPLACE_RETRY_DELAY_SECONDS = 0.05
+_SESSION_LOCKS_GUARD = RLock()
 
 
 def normalize_session_id(session_id: str) -> str:
@@ -65,6 +66,22 @@ class SessionRepository(ABC):
     def persist_all(self) -> None:
         """Flush buffered state. Both built-in repositories write through on save."""
         return None
+
+    def session_lock(self, session_id: str) -> RLock:
+        """Return the in-process lock that serializes load-modify-save for one session.
+
+        ``save`` only detects a concurrent write after the fact. Holding this lock
+        across the whole read-modify-write keeps two requests in this process from
+        racing, so a running simulation tick can't make a user's action fail with a
+        conflict. Other processes still rely on the revision check.
+        """
+        session_id = normalize_session_id(session_id)
+        with _SESSION_LOCKS_GUARD:
+            registry = self.__dict__.setdefault("_session_locks", {})
+            lock = registry.get(session_id)
+            if lock is None:
+                lock = registry[session_id] = RLock()
+            return lock
 
 
 class Base(DeclarativeBase):

@@ -538,16 +538,24 @@ def test_completed_lesson_opens_next_lesson(browser_page, dash_app, width):
     completion_delayed = Event()
     overlapping_tick = Event()
 
+    def is_tick_request():
+        if request.path != "/_dash-update-component":
+            return False
+        changes = (request.get_json(silent=True) or {}).get("changedPropIds", [])
+        return "tick-request.data" in changes
+
+    # The browser's clock sends one tick at a time, so a newer tick only arrives
+    # once the delayed one has gone unanswered long enough to count as lost.
+    @dash_app.server.before_request
+    def note_overlapping_tick():
+        if is_tick_request() and completion_delayed.is_set():
+            overlapping_tick.set()
+
     @dash_app.server.after_request
     def delay_lesson_completion(response):
-        if request.path != "/_dash-update-component":
+        if not is_tick_request() or completion_delayed.is_set():
             return response
-        changes = (request.get_json(silent=True) or {}).get("changedPropIds", [])
-        if "interval-component.n_intervals" not in changes:
-            return response
-        if completion_delayed.is_set():
-            overlapping_tick.set()
-        elif response.is_json:
+        if response.is_json:
             data = response.get_json().get("response", {})
             if data.get("sim-status", {}).get("children") == "Status: Lesson complete":
                 completion_delayed.set()

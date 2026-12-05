@@ -4,13 +4,19 @@ import dash
 from dash_ag_grid import AgGrid
 
 import imsim.ui.components as ui_components
-from imsim.callbacks.simulation import _inventory_table_update, _lesson_tick_session_revision
+from imsim.callbacks.simulation import (
+    _inventory_table_update,
+    _lesson_tick_session_revision,
+    _requested_days,
+    advance_days,
+)
 from imsim.callbacks.training import (
     _dashboard_layout_revision_update,
     dashboard_shell_class_name,
 )
 from imsim.services.simulation import place_purchase_orders
 from imsim.services.training import build_level_state, build_simulator_state
+from imsim.ui.layout_dashboard import SIM_MAX_DAYS_PER_UPDATE
 
 
 def _walk_components(component):
@@ -34,6 +40,11 @@ def _output_pairs(spec):
 
 def _input_pairs(spec):
     return {(input_spec["id"], input_spec["property"]) for input_spec in spec["inputs"]}
+
+
+def _runs_in_browser(spec):
+    # Dash keeps a Python function only for server callbacks.
+    return "callback" not in spec
 
 
 def _find_callback(dash_app, required_outputs):
@@ -165,7 +176,9 @@ def test_inventory_grid_rows_refresh_on_dashboard_tick(dash_app):
     assert _input_pairs(spec) == {("dashboard-tick", "data")}
 
 
-def test_interval_tick_updates_terminal_lesson_controls_immediately(dash_app):
+def test_tick_updates_controls_and_dashboard_in_one_response(dash_app):
+    # A tick used to bump dashboard-tick and redraw in a second request. Both now
+    # come back together, so the day label and the panels always show the same day.
     spec = _find_callback(
         dash_app,
         [
@@ -176,9 +189,79 @@ def test_interval_tick_updates_terminal_lesson_controls_immediately(dash_app):
             ("start-button", "disabled"),
             ("lesson-compact-summary", "children"),
             ("interval-component", "disabled"),
+            ("inventory-graph", "figure"),
+            ("service-card", "children"),
+            ("kpi-strip", "children"),
+            ("exception-center-shell", "children"),
+            ("inventory-rows-store", "data"),
+            ("tick-ack", "data"),
         ],
     )
-    assert _input_pairs(spec) == {("interval-component", "n_intervals")}
+    assert _input_pairs(spec) == {("tick-request", "data")}
+    assert ("dashboard-tick", "data") not in _output_pairs(spec)
+
+
+def test_interval_only_reaches_the_server_through_the_clock_gate(dash_app):
+    interval_listeners = [
+        spec
+        for spec in dash_app.callback_map.values()
+        if ("interval-component", "n_intervals") in _input_pairs(spec)
+    ]
+    assert [_output_pairs(spec) for spec in interval_listeners] == [{("tick-request", "data")}]
+    assert all(_runs_in_browser(spec) for spec in interval_listeners)
+
+    ack_listeners = [
+        spec
+        for spec in dash_app.callback_map.values()
+        if ("tick-ack", "data") in _input_pairs(spec)
+    ]
+    assert [_output_pairs(spec) for spec in ack_listeners] == [{("tick-clock-sink", "data")}]
+
+
+def test_tick_rows_reach_the_grid_without_a_server_round_trip(dash_app):
+    spec = _find_callback(dash_app, [("inventory-table-grid", "rowData")])
+    rows_from_store = [
+        spec
+        for spec in dash_app.callback_map.values()
+        if _input_pairs(spec) == {("inventory-rows-store", "data")}
+    ]
+    assert spec
+    assert len(rows_from_store) == 1
+    assert _output_pairs(rows_from_store[0]) == {("inventory-table-grid", "rowData")}
+    assert _runs_in_browser(rows_from_store[0])
+
+
+def test_advance_days_runs_each_requested_day():
+    state = build_simulator_state()
+    state.is_initialized = True
+    start_day = state.day
+
+    advance_days(state, 3)
+
+    assert state.day == start_day + 3
+    assert state.is_initialized
+
+
+def test_advance_days_stops_when_the_lesson_ends():
+    state = build_level_state("level-1")
+    state.is_initialized = True
+    state.training.lesson_status = "running"
+
+    advance_days(state, 10_000)
+
+    assert state.training.lesson_status in {"passed", "failed"}
+    assert not state.is_initialized
+    final_day = state.day
+    advance_days(state, 5)
+    assert state.day == final_day
+
+
+def test_requested_days_are_clamped_to_the_fastest_pace():
+    assert _requested_days({"days": 2}) == 2
+    assert _requested_days({}) == 1
+    assert _requested_days({"days": "x"}) == 1
+    assert _requested_days({"days": 0}) == 1
+    assert _requested_days({"days": 500}) == SIM_MAX_DAYS_PER_UPDATE
 
 
 def test_training_shell_render_listens_to_session_revision(dash_app):

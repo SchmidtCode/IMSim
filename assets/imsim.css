@@ -780,6 +780,16 @@ body {
 
 .session-speed-block .speed-readout {
   margin: 0 0 0.55rem;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+/* Multi-day steps at high speeds, kept on the speed's line as quieter subtext. */
+.speed-readout-note {
+  color: var(--imsim-muted);
+  font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+  font-size: 0.84rem;
+  font-weight: 500;
 }
 
 .session-speed-block .sim-speed-slider {

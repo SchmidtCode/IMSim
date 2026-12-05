@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import dash_bootstrap_components as dbc
@@ -22,10 +23,44 @@ SIM_SPEED_STEP = 0.25
 SIM_SPEED_DEFAULT = 1.0
 
 
+# The dashboard redraws at most this many times per second. Faster speeds move
+# several days per redraw, so every update is the same size and the browser never
+# falls behind the server.
+SIM_MAX_UPDATES_PER_SECOND = 4.0
+
+
+def clamp_sim_speed(ticks_per_second: float) -> float:
+    return min(SIM_SPEED_MAX, max(SIM_SPEED_MIN, float(ticks_per_second)))
+
+
+def sim_pace(ticks_per_second: float) -> dict[str, int]:
+    """How a speed is delivered: whole days per update and the time between updates.
+
+    Up to ``SIM_MAX_UPDATES_PER_SECOND`` every update is one day. Above it, the
+    days per update grow with the speed, and the gap stretches to match, so the
+    simulated rate stays exact while the redraw rate stays between half the cap
+    and the cap.
+    """
+    ticks_per_second = clamp_sim_speed(ticks_per_second)
+    days = max(1, math.ceil(ticks_per_second / SIM_MAX_UPDATES_PER_SECOND - 1e-9))
+    return {"days": days, "interval_ms": int(round(1000.0 * days / ticks_per_second))}
+
+
 def sim_speed_label(ticks_per_second: float) -> str:
     if abs(ticks_per_second - 1.0) < 1e-9:
         return "1 tick/sec"
     return f"{ticks_per_second:g} ticks/sec"
+
+
+def sim_speed_readout(ticks_per_second: float) -> str | list:
+    days = sim_pace(ticks_per_second)["days"]
+    label = sim_speed_label(clamp_sim_speed(ticks_per_second))
+    if days == 1:
+        return label
+    return [label, html.Span(f"· {days} days per update", className="speed-readout-note")]
+
+
+SIM_MAX_DAYS_PER_UPDATE = sim_pace(SIM_SPEED_MAX)["days"]
 
 
 _GRAPH_CONFIG = {
@@ -309,7 +344,7 @@ def _session_panel() -> html.Div:
                                 className="panel-title",
                             ),
                             html.Div(
-                                sim_speed_label(SIM_SPEED_DEFAULT),
+                                sim_speed_readout(SIM_SPEED_DEFAULT),
                                 id="sim-speed-readout",
                                 className="speed-readout",
                             ),
