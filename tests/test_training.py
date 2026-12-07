@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import pytest
 from dash import Patch, html
 from dash_ag_grid import AgGrid
 
 from imsim.models import Receipt, TrainingProfile
 from imsim.services import simulation as simulation_service
-from imsim.services.planning import update_gs_related_values
+from imsim.services.planning import update_settings_related_values
 from imsim.services.simulation import (
     expedite_or_cancel_receipt,
     expedite_or_cancel_receipts,
@@ -94,7 +95,7 @@ def test_tick_state_uses_deterministic_training_demand():
     state = build_level_state("level-1")
     item = state.items[0]
     opening_on_hand = item.on_hand
-    daily_usage = item.usage_rate / state.global_settings.day_basis
+    daily_usage = item.usage_rate / state.global_settings.daily_usage_day_basis
     state.is_initialized = True
 
     summary = tick_state(state)
@@ -381,7 +382,7 @@ def test_review_cycle_override_rebuilds_signal_map_lp_guide():
 
     state.global_settings.review_cycle_override_days = 11
     for item in state.items:
-        update_gs_related_values(item, state.global_settings)
+        update_settings_related_values(item, state.global_settings)
 
     refreshed = refresh_inventory_figure(state, current_figure=current_figure)
 
@@ -432,6 +433,49 @@ def test_lesson_snapshot_can_preserve_expanded_state():
 
     assert snapshot_json["props"]["id"] == "lesson-snapshot-disclosure"
     assert snapshot_json["props"]["open"] is True
+
+
+def _find_all(component, predicate) -> list:
+    found = [component] if predicate(component) else []
+    children = getattr(component, "children", None)
+    if isinstance(children, (list, tuple)):
+        for child in children:
+            found.extend(_find_all(child, predicate))
+    elif children is not None and not isinstance(children, str):
+        found.extend(_find_all(children, predicate))
+    return found
+
+
+def test_lesson_snapshots_share_one_title_and_heading_style():
+    for level_index in range(1, 20):
+        state = build_level_state(f"level-{level_index}")
+        children = html.Div(service_card_children(state))
+
+        titles = _find_all(
+            children,
+            lambda c: getattr(c, "className", None) == "panel-title",
+        )
+        assert [t.children for t in titles] == ["Lesson Snapshot"], level_index
+        headings = _find_all(
+            children,
+            lambda c: getattr(c, "className", None) == "lesson-snapshot-block",
+        )
+        assert headings, level_index
+        assert all(h.children[0].className == "panel-title-small" for h in headings), level_index
+
+
+def test_lesson_notes_do_not_reuse_the_snapshot_disclosure_id():
+    for level_index in range(1, 20):
+        state = build_level_state(f"level-{level_index}")
+        ids = [
+            c.id
+            for c in _find_all(
+                html.Div(lesson_tutorial_children(state)),
+                lambda c: isinstance(c, html.Details),
+            )
+            if getattr(c, "id", None)
+        ]
+        assert "lesson-snapshot-disclosure" not in ids, level_index
 
 
 def test_level_seven_uses_full_pna_formula_wording():
@@ -843,7 +887,7 @@ def test_emergency_bridge_lesson_tracks_temporary_review_cycle_workflow():
     state = build_level_state("level-18")
     level = academy_level("level-18")
     assert level is not None
-    assert state.global_settings.r_cycle == 7
+    assert state.global_settings.review_cycle_days == 7
     assert is_action_allowed(state, "review_cycle_override") is True
     assert is_action_allowed(state, "update_parameters") is False
     assert is_action_allowed(state, "po_overview") is True
@@ -872,7 +916,7 @@ def test_emergency_bridge_target_uses_smallest_review_cycle_that_clears_target()
         state = build_level_state("level-18")
         state.global_settings.review_cycle_override_days = review_cycle_days
         for item in state.items:
-            update_gs_related_values(item, state.global_settings)
+            update_settings_related_values(item, state.global_settings)
         included_lines = sum(1 for item in state.items if item.soq > 0)
         extended_cost = sum(item.soq * item.item_cost for item in state.items)
         return included_lines, extended_cost
@@ -893,7 +937,7 @@ def test_emergency_bridge_lesson_reflects_active_override_before_order():
 
     state.global_settings.review_cycle_override_days = 11
     for item in state.items:
-        update_gs_related_values(item, state.global_settings)
+        update_settings_related_values(item, state.global_settings)
 
     evaluation = evaluate_active_lesson(state)
 
@@ -948,8 +992,8 @@ def test_academy_progress_shows_next_unlock_before_completion():
 
     text = " ".join(_component_text(academy_progress_children(state)))
 
-    assert "Next Unlock" in text
-    assert "Level 2" in text
+    assert "Up next" in text
+    assert "Lesson 2" in text
     assert "Certificate Complete" not in text
 
 
@@ -964,7 +1008,7 @@ def test_academy_progress_shows_certificate_complete_after_final_lesson_complete
 
     assert "Certificate Complete" in text
     assert "Complete" in text
-    assert "Next Unlock" not in text
+    assert "Up next" not in text
     assert "Highest playable lesson" not in text
 
 
@@ -1017,3 +1061,111 @@ def test_active_layout_variant_tracks_bridge_and_certification():
     assert active_layout_variant(build_level_state("level-15")) == "workspace_advanced"
     assert active_layout_variant(build_level_state("level-18")) == "workspace_advanced"
     assert active_layout_variant(build_level_state("level-19")) == "workspace_certification"
+
+
+def test_fill_gauge_uses_only_orders_in_last_30_days_after_reload():
+    from imsim.ui.panels import build_kpi_strip
+
+    state = build_simulator_state()
+    state.day = 2
+    state.service_totals.orders = 90
+    state.service_totals.orders_stockout = 30
+    state.record_history()
+    state.day = 32
+    state.service_totals.orders = 100
+    state.service_totals.orders_stockout = 32
+    state.record_history()
+    labels = _component_text(build_kpi_strip(state.clone()))
+    assert "68.0%" in labels
+    assert "80.0%" in labels
+
+    legacy = state.to_dict()
+    for point in legacy["history"]:
+        point.pop("cumulative_orders")
+        point.pop("cumulative_stockouts")
+    labels = _component_text(build_kpi_strip(type(state).from_dict(legacy)))
+    assert "68.0%" in labels
+    assert any("Collecting 30-day history" in label for label in labels)
+
+
+def _signal_map_range(state):
+    return list(build_inventory_figure(state).layout.yaxis.range)
+
+
+def _set_signal_extent(state, days: float) -> None:
+    for item in state.items:
+        item.pna_days_from_op = 5.0
+        item.proposed_pna_days_from_op = 5.0
+        item.ats_days_from_op = 2.0
+        item.no_pna_days_from_op = -10.0
+    state.items[0].no_pna_days_from_op = days
+
+
+def test_signal_map_y_axis_holds_a_fixed_window_centred_on_op():
+    state = build_simulator_state()
+    _set_signal_extent(state, -10.0)
+    assert _signal_map_range(state) == [-50, 50]
+
+    # Points moving around inside the window must not rescale the chart.
+    _set_signal_extent(state, -44.0)
+    assert _signal_map_range(state) == [-50, 50]
+
+
+def test_signal_map_y_axis_widens_in_whole_steps_when_points_leave_the_window():
+    state = build_simulator_state()
+    _set_signal_extent(state, -54.0)
+    assert _signal_map_range(state) == [-75, 75]
+
+    _set_signal_extent(state, 90.0)
+    assert _signal_map_range(state) == [-100, 100]
+
+
+def test_signal_map_tick_patch_only_sends_the_y_range_when_it_changes():
+    state = build_simulator_state()
+    _set_signal_extent(state, -10.0)
+    current_figure = build_inventory_figure(state).to_plotly_json()
+
+    _set_signal_extent(state, -30.0)
+    steady = refresh_inventory_figure(state, current_figure=current_figure)
+    assert isinstance(steady, Patch)
+    assert not any(op["location"][0] == "layout" for op in steady.to_plotly_json()["operations"])
+
+    _set_signal_extent(state, -60.0)
+    widened = refresh_inventory_figure(state, current_figure=current_figure)
+    assert isinstance(widened, Patch)
+    range_ops = [
+        op
+        for op in widened.to_plotly_json()["operations"]
+        if op["location"] == ["layout", "yaxis", "range"]
+    ]
+    assert [op["params"]["value"] for op in range_ops] == [[-75, 75]]
+
+
+@pytest.mark.parametrize("level_id", ["level-1", "level-2", "level-3", "level-17", None])
+def test_tick_patch_carries_the_same_data_as_a_full_build(level_id):
+    # Ticks patch the figure from cheap trace data instead of building a go.Figure.
+    # The patched values must match what a full build would draw.
+    state = build_level_state(level_id) if level_id else build_simulator_state()
+    current_figure = build_inventory_figure(state).to_plotly_json()
+    state.is_initialized = True
+    if level_id:
+        state.training.lesson_status = "running"
+    for _ in range(4):
+        tick_state(state)
+
+    patch = refresh_inventory_figure(state, current_figure=current_figure)
+    rebuilt = build_inventory_figure(state).to_plotly_json()
+
+    assert isinstance(patch, Patch)
+    operations = patch.to_plotly_json()["operations"]
+    assert operations
+    for operation in operations:
+        location = operation["location"]
+        if location[0] != "data":
+            continue
+        _data, index, key = location
+        expected = rebuilt["data"][index][key]
+        actual = operation["params"]["value"]
+        if isinstance(expected, tuple):
+            expected = list(expected)
+        assert actual == expected, (level_id, index, key)

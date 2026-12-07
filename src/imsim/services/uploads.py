@@ -11,6 +11,8 @@ import numpy as np
 import pandas as pd
 from dash import html
 
+from ..ui.grids import GRID_CLASS_NAME
+
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 CANONICAL_COLS = [
@@ -127,17 +129,10 @@ def read_uploaded_table(
     raise ValueError("The input file must be .csv or .xlsx.")
 
 
-def _grid_theme_class(theme: str) -> str:
-    return (
-        "ag-theme-quartz-dark imsim-ag-grid" if theme == "dark" else "ag-theme-quartz imsim-ag-grid"
-    )
-
-
 def parse_contents(
     contents: str,
     filename: str | None,
     modified_at: float | None,
-    theme: str = "light",
     *,
     max_bytes: int = DEFAULT_MAX_UPLOAD_BYTES,
 ):
@@ -175,7 +170,7 @@ def parse_contents(
                     rowData=preview_records,
                     columnDefs=[{"field": column, "headerName": column} for column in df.columns],
                     defaultColDef={"sortable": True, "filter": True, "resizable": True},
-                    className=_grid_theme_class(theme),
+                    className=GRID_CLASS_NAME,
                     columnSize="sizeToFit",
                     dashGridOptions={
                         "pagination": True,

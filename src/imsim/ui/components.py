@@ -21,7 +21,7 @@ from .figures import (
     refresh_inventory_figure,
 )
 from .grids import (
-    _grid_theme_class,
+    GRID_CLASS_NAME,
     build_custom_order_grid,
     build_custom_order_rows,
     build_inventory_rows,
@@ -46,7 +46,7 @@ __all__ = [
     "_plot_line",
     "_plot_marker",
     "_plot_marker_outline",
-    "_grid_theme_class",
+    "GRID_CLASS_NAME",
     "academy_level_card_children",
     "academy_progress_children",
     "academy_result_children",

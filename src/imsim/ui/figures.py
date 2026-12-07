@@ -1,18 +1,15 @@
 from __future__ import annotations
 
-import pandas as pd
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+
 import plotly.graph_objects as go
 from dash import Patch
 
-from ..models import InventoryItem, SimulationState
+from ..models import SimulationState
 from ..services.planning import effective_review_cycle
 from ..services.training import active_layout_variant, active_level, fill_rate
-
-
-def _items_frame(items: list[InventoryItem]) -> pd.DataFrame:
-    if not items:
-        return pd.DataFrame()
-    return pd.DataFrame([item.to_dict() for item in items]).reset_index(names="idx")
 
 
 def _figure_theme(theme: str) -> dict[str, str]:
@@ -205,16 +202,16 @@ def inventory_graph_style(state: SimulationState) -> dict[str, str]:
     return {"height": f"{height}px", "minHeight": f"{height}px", "width": "100%"}
 
 
-def _signal_map_layout_signature(state: SimulationState, rows: pd.DataFrame) -> str:
+def _signal_map_layout_signature(state: SimulationState) -> str:
     effective_cycle = effective_review_cycle(state.global_settings)
     return (
-        f"{active_layout_variant(state)}:items:{len(rows)}:"
-        f"r_cycle:{state.global_settings.r_cycle}:effective_cycle:{effective_cycle}"
+        f"{active_layout_variant(state)}:items:{len(state.items)}:"
+        f"review_cycle_days:{state.global_settings.review_cycle_days}:effective_cycle:{effective_cycle}"
     )
 
 
-def _exception_map_layout_signature(rows: pd.DataFrame) -> str:
-    return f"exceptions:items:{len(rows)}"
+def _exception_map_layout_signature(state: SimulationState) -> str:
+    return f"exceptions:items:{len(state.items)}"
 
 
 _FIGURE_KIND_KEY = "figure_kind"
@@ -239,8 +236,27 @@ def _figure_meta(
     }
 
 
-def _stable_history_points(state: SimulationState) -> list:
-    return state.history or []
+@dataclass(frozen=True, slots=True)
+class _FigureData:
+    """The parts of a figure that change from day to day.
+
+    ``meta`` identifies the layout; when it matches the figure on screen, a tick
+    only needs to send ``traces`` (one dict of data properties per trace, in trace
+    order) and, if it moved, ``y_range``. Building this is cheap, unlike a full
+    ``go.Figure``, so ticks skip the figure build entirely.
+    """
+
+    meta: dict[str, str]
+    traces: list[dict[str, object]]
+    y_range: list[float] | None = None
+
+
+def _apply_trace_data(fig: go.Figure, data: _FigureData) -> go.Figure:
+    for trace, values in zip(fig.data, data.traces, strict=True):
+        trace.update(values)
+    if data.y_range is not None:
+        fig.update_yaxes(range=data.y_range)
+    return fig
 
 
 def _empty_marker_trace(
@@ -248,9 +264,8 @@ def _empty_marker_trace(
     name: str,
     marker: dict[str, object],
     hovertemplate: str,
-    customdata: list | None = None,
 ) -> go.Scatter:
-    trace = go.Scatter(
+    return go.Scatter(
         x=[],
         y=[],
         mode="markers",
@@ -258,9 +273,6 @@ def _empty_marker_trace(
         marker=marker,
         hovertemplate=hovertemplate,
     )
-    if customdata is not None:
-        trace.customdata = customdata
-    return trace
 
 
 def _empty_line_trace(
@@ -359,11 +371,21 @@ def _apply_single_guide(
     return fig
 
 
-def _lesson_one_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
-    history = _stable_history_points(state)
+def _lesson_one_data(state: SimulationState, theme: str) -> _FigureData:
+    history = state.history or []
     days = [point.day for point in history]
-    on_hand = [point.total_on_hand for point in history]
-    backorder = [point.total_backorder for point in history]
+    return _FigureData(
+        meta=_figure_meta("lesson-1", theme),
+        traces=[
+            {"x": days, "y": [point.total_on_hand for point in history]},
+            {"x": days, "y": [point.total_backorder for point in history]},
+        ],
+    )
+
+
+def _lesson_one_figure(
+    state: SimulationState, theme: str, colors: dict[str, str], data: _FigureData
+) -> go.Figure:
     fig = go.Figure(
         data=[
             _empty_line_trace(
@@ -386,20 +408,32 @@ def _lesson_one_figure(state: SimulationState, theme: str, colors: dict[str, str
         yaxis_title="Units",
         hovermode="x unified",
         uirevision=f"lesson-1:{theme}",
-        meta=_figure_meta("lesson-1", theme),
+        meta=data.meta,
     )
-    fig.update_traces(x=days, selector={"name": "On Hand"})
-    fig.update_traces(y=on_hand, selector={"name": "On Hand"})
-    fig.update_traces(x=days, selector={"name": "Backorder"})
-    fig.update_traces(y=backorder, selector={"name": "Backorder"})
+    _apply_trace_data(fig, data)
     _apply_single_guide(fig, colors, y=0, label="Zero on hand")
     return _finalize_axes(fig, colors, x_linear=True, y_tozero=True)
 
 
-def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
-    history = _stable_history_points(state)
+def _lesson_two_data(state: SimulationState, theme: str) -> _FigureData:
+    history = state.history or []
     days = [point.day for point in history]
     op_value = state.items[0].op if state.items else 0.0
+    return _FigureData(
+        meta=_figure_meta("lesson-2", theme),
+        traces=[
+            {"x": days, "y": [point.total_on_hand for point in history]},
+            {"x": days, "y": [point.total_on_order for point in history]},
+            {"x": days, "y": [point.total_pna for point in history]},
+            {"x": days, "y": [op_value for _day in days]},
+            {"x": days, "y": [point.total_backorder for point in history]},
+        ],
+    )
+
+
+def _lesson_two_figure(
+    state: SimulationState, theme: str, colors: dict[str, str], data: _FigureData
+) -> go.Figure:
     fig = go.Figure(
         data=[
             _empty_line_trace(
@@ -452,46 +486,42 @@ def _lesson_two_figure(state: SimulationState, theme: str, colors: dict[str, str
         yaxis_title="Units",
         hovermode="x unified",
         uirevision=f"lesson-2:{theme}",
-        meta=_figure_meta("lesson-2", theme),
+        meta=data.meta,
     )
-    fig.update_traces(x=days, selector={"name": "On Hand"})
-    fig.update_traces(y=[point.total_on_hand for point in history], selector={"name": "On Hand"})
-    fig.update_traces(x=days, selector={"name": "On Order"})
-    fig.update_traces(
-        y=[point.total_on_order for point in history],
-        opacity=0.74,
-        selector={"name": "On Order"},
-    )
-    fig.update_traces(x=days, selector={"name": "PNA"})
-    fig.update_traces(
-        y=[point.total_pna for point in history],
-        opacity=0.78,
-        selector={"name": "PNA"},
-    )
-    fig.update_traces(x=days, selector={"name": "OP"})
-    fig.update_traces(y=[op_value for _day in days], selector={"name": "OP"})
-    fig.update_traces(x=days, selector={"name": "Backorder"})
-    fig.update_traces(
-        y=[point.total_backorder for point in history],
-        selector={"name": "Backorder"},
-    )
+    _apply_trace_data(fig, data)
+    fig.update_traces(opacity=0.74, selector={"name": "On Order"})
+    fig.update_traces(opacity=0.78, selector={"name": "PNA"})
     _apply_single_guide(fig, colors, y=0, label="Zero")
     return _finalize_axes(fig, colors, x_linear=True, y_tozero=True)
 
 
-def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
-    level = active_level(state)
-    target = float((level.win_conditions if level is not None else {}).get("fill_rate_min", 0.0))
+def _fill_rate_data(state: SimulationState, theme: str) -> _FigureData:
     current = fill_rate(state)
-    fill_pct = 0.0 if current is None else current * 100.0
-    target_pct = target * 100.0
     complete = max(0, state.service_totals.orders - state.service_totals.orders_stockout)
     incomplete = state.service_totals.orders_stockout
+    return _FigureData(
+        meta=_figure_meta("lesson-3-fill-rate", theme),
+        traces=[
+            {"value": 0.0 if current is None else current * 100.0},
+            {
+                "x": ["Complete", "Incomplete"],
+                "y": [complete, incomplete],
+                "text": [str(complete), str(incomplete)],
+            },
+        ],
+    )
+
+
+def _fill_rate_figure(
+    state: SimulationState, theme: str, colors: dict[str, str], data: _FigureData
+) -> go.Figure:
+    level = active_level(state)
+    target = float((level.win_conditions if level is not None else {}).get("fill_rate_min", 0.0))
+    target_pct = target * 100.0
     fig = go.Figure(
         data=[
             go.Indicator(
                 mode="gauge+number",
-                value=fill_pct,
                 number={"suffix": "%", "font": {"color": colors["text"]}},
                 title={"text": "Cumulative Fill Rate", "font": {"color": colors["text"]}},
                 gauge={
@@ -512,10 +542,7 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
                 domain={"x": [0, 0.58], "y": [0, 1]},
             ),
             go.Bar(
-                x=["Complete", "Incomplete"],
-                y=[complete, incomplete],
                 marker_color=[colors["pna"], colors["zero"]],
-                text=[complete, incomplete],
                 textposition="auto",
                 hovertemplate="%{x} lines: %{y}<extra></extra>",
                 xaxis="x2",
@@ -524,6 +551,7 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
             ),
         ]
     )
+    _apply_trace_data(fig, data)
     base_layout = _plot_base_layout(None, colors, height=_FILL_RATE_GRAPH_HEIGHT)
     base_layout["margin"] = {
         "l": _rem_to_px(1.5),
@@ -534,7 +562,7 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
     fig.update_layout(
         **base_layout,
         uirevision=f"lesson-3:{theme}",
-        meta=_figure_meta("lesson-3-fill-rate", theme),
+        meta=data.meta,
         xaxis2={
             "domain": [0.7, 1.0],
             "anchor": "y2",
@@ -554,31 +582,72 @@ def _fill_rate_figure(state: SimulationState, theme: str, colors: dict[str, str]
     return fig
 
 
-def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str]) -> go.Figure:
-    rows = _items_frame(state.items)
-    if rows.empty:
-        rows = pd.DataFrame(
-            columns=[
-                "idx",
-                "pna_days_frm_op",
-                "pro_pna_days_frm_op",
-                "pna",
-                "lp",
-                "ats_days_frm_op",
-                "ats_days_to_stockout",
-                "no_pna_days_frm_op",
-                "stockout_today",
-            ]
-        )
-    item_numbers = (rows["idx"] + 1).tolist() if "idx" in rows else []
-    hover = "Item %{x}<br>%{y:.1f} days<extra>%{fullData.name}</extra>"
-    proposed_mask = (
-        (rows["pro_pna_days_frm_op"] != rows["pna_days_frm_op"]) & (rows["pna"] <= rows["lp"])
-        if not rows.empty
-        else pd.Series(dtype=bool)
+# The signal map's y-axis stays centred on the OP line (0 days) at a fixed scale so
+# the chart doesn't rescale on every simulated day. It only widens, in whole steps,
+# when a point or the LP guide would otherwise fall outside the default window.
+_SIGNAL_MAP_MIN_HALF_RANGE_DAYS = 50
+_SIGNAL_MAP_RANGE_STEP_DAYS = 25
+_SIGNAL_MAP_RANGE_PAD_DAYS = 4
+
+
+def _signal_map_y_range(traces: list[dict[str, object]], guide_y: float) -> list[float]:
+    extent = abs(guide_y)
+    for trace in traces:
+        for value in trace.get("y") or ():
+            if value is not None and math.isfinite(value):
+                extent = max(extent, abs(value))
+    needed = extent + _SIGNAL_MAP_RANGE_PAD_DAYS
+    step = _SIGNAL_MAP_RANGE_STEP_DAYS
+    half = max(_SIGNAL_MAP_MIN_HALF_RANGE_DAYS, math.ceil(needed / step) * step)
+    return [-half, half]
+
+
+def _signal_map_data(state: SimulationState, theme: str) -> _FigureData:
+    items = state.items
+    item_numbers = list(range(1, len(items) + 1))
+    proposed = [
+        (number, item)
+        for number, item in zip(item_numbers, items, strict=True)
+        if item.proposed_pna_days_from_op != item.pna_days_from_op and item.pna <= item.lp
+    ]
+    stockouts = [
+        (number, item)
+        for number, item in zip(item_numbers, items, strict=True)
+        if item.stockout_today
+    ]
+    traces: list[dict[str, object]] = [
+        {"x": item_numbers, "y": [item.pna_days_from_op for item in items]},
+        {
+            "x": [number for number, _item in proposed],
+            "y": [item.proposed_pna_days_from_op for _number, item in proposed],
+        },
+        {
+            "x": item_numbers,
+            "y": [item.ats_days_from_op for item in items],
+            "customdata": [item.ats_days_to_stockout for item in items],
+        },
+        {"x": item_numbers, "y": [item.no_pna_days_from_op for item in items]},
+        {
+            "x": [number for number, _item in stockouts],
+            "y": [item.pna_days_from_op for _number, item in stockouts],
+        },
+    ]
+    return _FigureData(
+        meta=_figure_meta(
+            "signal-map",
+            theme,
+            layout_signature=_signal_map_layout_signature(state),
+        ),
+        traces=traces,
+        y_range=_signal_map_y_range(traces, effective_review_cycle(state.global_settings)),
     )
-    proposed_rows = rows[proposed_mask] if not rows.empty else rows
-    stockout_rows = rows[rows["stockout_today"]] if not rows.empty else rows
+
+
+def _signal_map_figure(
+    state: SimulationState, theme: str, colors: dict[str, str], data: _FigureData
+) -> go.Figure:
+    has_items = bool(state.items)
+    hover = "Item %{x}<br>%{y:.1f} days<extra>%{fullData.name}</extra>"
     fig = go.Figure(
         data=[
             _empty_marker_trace(
@@ -607,7 +676,6 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
                     "Item %{x}<br>%{customdata:.1f} days to stockout"
                     "<extra>Available to Sell</extra>"
                 ),
-                customdata=[],
             ),
             _empty_marker_trace(
                 name="0 PNA",
@@ -630,61 +698,51 @@ def _signal_map_figure(state: SimulationState, theme: str, colors: dict[str, str
         **_plot_base_layout(
             None,
             colors,
-            include_margin=not rows.empty,
+            include_margin=has_items,
             height=inventory_graph_height(state),
         ),
         xaxis_title="Item",
         yaxis_title="Days from OP",
         hovermode="closest",
         uirevision=f"signal-map:{theme}",
-        meta=_figure_meta(
-            "signal-map",
-            theme,
-            layout_signature=_signal_map_layout_signature(state, rows),
-        ),
+        meta=data.meta,
     )
-    fig.update_traces(x=item_numbers, selector={"name": "PNA"})
-    fig.update_traces(y=rows["pna_days_frm_op"].tolist(), selector={"name": "PNA"})
-    fig.update_traces(
-        x=(proposed_rows["idx"] + 1).tolist() if not proposed_rows.empty else [],
-        selector={"name": "PNA + SOQ"},
-    )
-    fig.update_traces(
-        y=proposed_rows["pro_pna_days_frm_op"].tolist() if not proposed_rows.empty else [],
-        selector={"name": "PNA + SOQ"},
-    )
-    fig.update_traces(x=item_numbers, selector={"name": "Available to Sell"})
-    fig.update_traces(y=rows["ats_days_frm_op"].tolist(), selector={"name": "Available to Sell"})
-    fig.update_traces(
-        customdata=rows["ats_days_to_stockout"].tolist(),
-        selector={"name": "Available to Sell"},
-    )
-    fig.update_traces(x=item_numbers, selector={"name": "0 PNA"})
-    fig.update_traces(y=rows["no_pna_days_frm_op"].tolist(), selector={"name": "0 PNA"})
-    fig.update_traces(
-        x=(stockout_rows["idx"] + 1).tolist() if not stockout_rows.empty else [],
-        selector={"name": "Stockout Today"},
-    )
-    fig.update_traces(
-        y=stockout_rows["pna_days_frm_op"].tolist() if not stockout_rows.empty else [],
-        selector={"name": "Stockout Today"},
-    )
+    _apply_trace_data(fig, data)
+    lp_y = effective_review_cycle(state.global_settings)
     _apply_signal_guides(
         fig,
         colors,
         lower_label="OP",
         upper_label=(
-            f"LP Override ({effective_review_cycle(state.global_settings)}d)"
+            f"LP Override ({lp_y}d)"
             if state.global_settings.review_cycle_override_days is not None
             else "LP"
         ),
-        upper_y=effective_review_cycle(state.global_settings),
+        upper_y=lp_y,
     )
     return _finalize_axes(
         fig,
         colors,
         x_linear=True,
-        x_range=[0.5, max(1, len(rows)) + 0.5],
+        x_range=[0.5, max(1, len(state.items)) + 0.5],
+    )
+
+
+def _exception_signal_data(state: SimulationState, theme: str) -> _FigureData:
+    items = state.items
+    item_numbers = list(range(1, len(items) + 1))
+    return _FigureData(
+        meta=_figure_meta(
+            "exception-map",
+            theme,
+            layout_signature=_exception_map_layout_signature(state),
+        ),
+        traces=[
+            {"x": item_numbers, "y": [item.pna for item in items]},
+            {"x": item_numbers, "y": [item.cp for item in items]},
+            {"x": item_numbers, "y": [item.surplus_line for item in items]},
+            {"x": item_numbers, "y": [item.on_hand for item in items]},
+        ],
     )
 
 
@@ -692,11 +750,8 @@ def _exception_signal_figure(
     state: SimulationState,
     theme: str,
     colors: dict[str, str],
+    data: _FigureData,
 ) -> go.Figure:
-    rows = _items_frame(state.items)
-    if rows.empty:
-        rows = pd.DataFrame(columns=["idx", "pna", "cp", "surplus_line", "on_hand"])
-    item_numbers = (rows["idx"] + 1).tolist() if "idx" in rows else []
     hover = "Item %{x}<br>%{y:.1f} units<extra>%{fullData.name}</extra>"
     fig = go.Figure(
         data=[
@@ -740,49 +795,47 @@ def _exception_signal_figure(
         **_plot_base_layout(
             None,
             colors,
-            include_margin=not rows.empty,
+            include_margin=bool(state.items),
             height=inventory_graph_height(state),
         ),
         xaxis_title="Item",
         yaxis_title="Units",
         hovermode="closest",
         uirevision=f"exception-map:{theme}",
-        meta=_figure_meta(
-            "exception-map",
-            theme,
-            layout_signature=_exception_map_layout_signature(rows),
-        ),
+        meta=data.meta,
     )
-    fig.update_traces(x=item_numbers, selector={"name": "PNA"})
-    fig.update_traces(y=rows["pna"].tolist(), selector={"name": "PNA"})
-    fig.update_traces(x=item_numbers, selector={"name": "Critical Point"})
-    fig.update_traces(y=rows["cp"].tolist(), selector={"name": "Critical Point"})
-    fig.update_traces(x=item_numbers, selector={"name": "Surplus Threshold"})
-    fig.update_traces(y=rows["surplus_line"].tolist(), selector={"name": "Surplus Threshold"})
-    fig.update_traces(x=item_numbers, selector={"name": "On Hand"})
-    fig.update_traces(y=rows["on_hand"].tolist(), selector={"name": "On Hand"})
+    _apply_trace_data(fig, data)
     _apply_single_guide(fig, colors, y=0, label="Zero")
     return _finalize_axes(
         fig,
         colors,
         x_linear=True,
-        x_range=[0.5, max(1, len(rows)) + 0.5],
+        x_range=[0.5, max(1, len(state.items)) + 0.5],
         y_tozero=True,
     )
 
 
-def build_inventory_figure(state: SimulationState, theme: str = "light") -> go.Figure:
-    colors = _figure_theme(theme)
+_FigureBuilder = Callable[[SimulationState, str, dict[str, str], _FigureData], go.Figure]
+_FigureDataBuilder = Callable[[SimulationState, str], _FigureData]
+
+
+def _figure_kind(state: SimulationState) -> tuple[_FigureDataBuilder, _FigureBuilder]:
     level = active_level(state)
-    if level is not None and level.index == 1:
-        return _lesson_one_figure(state, theme, colors)
-    if level is not None and level.index == 2:
-        return _lesson_two_figure(state, theme, colors)
-    if level is not None and level.index == 3:
-        return _fill_rate_figure(state, theme, colors)
-    if level is not None and level.index == 17:
-        return _exception_signal_figure(state, theme, colors)
-    return _signal_map_figure(state, theme, colors)
+    index = level.index if level is not None else None
+    if index == 1:
+        return _lesson_one_data, _lesson_one_figure
+    if index == 2:
+        return _lesson_two_data, _lesson_two_figure
+    if index == 3:
+        return _fill_rate_data, _fill_rate_figure
+    if index == 17:
+        return _exception_signal_data, _exception_signal_figure
+    return _signal_map_data, _signal_map_figure
+
+
+def build_inventory_figure(state: SimulationState, theme: str = "light") -> go.Figure:
+    data_builder, figure_builder = _figure_kind(state)
+    return figure_builder(state, theme, _figure_theme(theme), data_builder(state, theme))
 
 
 def refresh_inventory_figure(
@@ -790,32 +843,29 @@ def refresh_inventory_figure(
     theme: str = "light",
     current_figure: dict | None = None,
 ) -> go.Figure | Patch:
-    target = build_inventory_figure(state, theme)
+    """Return a data-only Patch when the figure on screen has the same layout.
+
+    Building a ``go.Figure`` is the slow part of a dashboard update, so a tick
+    compares the cheap ``_FigureData`` against the current figure's meta and only
+    builds the full figure when the layout actually changed.
+    """
+    data_builder, figure_builder = _figure_kind(state)
+    data = data_builder(state, theme)
     layout = (current_figure or {}).get("layout") or {}
     current_meta = layout.get("meta") or {}
-    target_meta = dict(target.layout.meta or {})
-    if (
-        current_meta.get(_FIGURE_KIND_KEY) != target_meta.get(_FIGURE_KIND_KEY)
-        or current_meta.get(_FIGURE_THEME_KEY) != target_meta.get(_FIGURE_THEME_KEY)
-        or current_meta.get(_FIGURE_LAYOUT_SIG_KEY) != target_meta.get(_FIGURE_LAYOUT_SIG_KEY)
-        or len((current_figure or {}).get("data") or []) != len(target.data)
-    ):
-        return target
+    if any(
+        current_meta.get(key) != data.meta.get(key)
+        for key in (_FIGURE_KIND_KEY, _FIGURE_THEME_KEY, _FIGURE_LAYOUT_SIG_KEY)
+    ) or len((current_figure or {}).get("data") or []) != len(data.traces):
+        return figure_builder(state, theme, _figure_theme(theme), data)
 
     patched = Patch()
-    for index, trace in enumerate(target.data):
-        if getattr(trace, "x", None) is not None:
-            patched["data"][index]["x"] = list(trace.x)
-        if getattr(trace, "y", None) is not None:
-            patched["data"][index]["y"] = list(trace.y)
-        if getattr(trace, "value", None) is not None:
-            patched["data"][index]["value"] = trace.value
-        if getattr(trace, "text", None) is not None:
-            patched["data"][index]["text"] = (
-                trace.text if isinstance(trace.text, str) else list(trace.text)
-            )
-        if getattr(trace, "customdata", None) is not None:
-            patched["data"][index]["customdata"] = list(trace.customdata)
-        if getattr(trace, "hovertemplate", None) is not None:
-            patched["data"][index]["hovertemplate"] = trace.hovertemplate
+    for index, values in enumerate(data.traces):
+        for key, value in values.items():
+            patched["data"][index][key] = value
+    # A fixed y range only moves when the data outgrows it; send it only then so a
+    # normal tick stays a data-only update.
+    current_y_range = (layout.get("yaxis") or {}).get("range")
+    if data.y_range is not None and list(data.y_range) != list(current_y_range or []):
+        patched["layout"]["yaxis"]["range"] = list(data.y_range)
     return patched

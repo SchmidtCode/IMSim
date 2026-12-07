@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import dash
 import dash_bootstrap_components as dbc
-from dash import Input, Output, State
+from dash import ClientsideFunction, Input, Output, State
 from dash import ctx as dash_ctx
 from dash.exceptions import PreventUpdate
 
@@ -21,7 +21,13 @@ from ..ui.components import (
     service_card_children,
 )
 from ..ui.grids import build_inventory_rows
+from ..ui.layout_dashboard import SIM_MAX_DAYS_PER_UPDATE, sim_pace, sim_speed_readout
 from .common import CallbackRegistrarContext
+
+
+def _day_label(state) -> str:
+    level = active_level(state)
+    return f"Day {state.day} / {level.day_window + 1}" if level else f"Day {state.day}"
 
 
 def _status_label(state) -> str:
@@ -50,16 +56,48 @@ def _start_button_view(state, ctx: CallbackRegistrarContext) -> tuple[str, str, 
     return label, class_name, terminal
 
 
-def _lesson_tick_session_revision(summary: dict[str, int], session_revision, ctx):
-    if summary.get("lesson_completed"):
+def _lesson_tick_session_revision(lesson_terminal: bool, session_revision, ctx):
+    if lesson_terminal:
         return ctx.next_session_revision(session_revision)
     return dash.no_update
 
 
-def _inventory_table_update(state, theme_name: str, triggered_id):
-    if triggered_id == "dashboard-tick" and active_level(state) is not None:
+def _inventory_table_update(state, triggered_id):
+    # A day tick only changes row values, so the mounted grid keeps its layout and
+    # refresh_inventory_rows swaps the rows in. Rebuilding the grid here remounts it,
+    # and AG Grid paints one frame at default column widths with a horizontal
+    # scrollbar before sizeToFit and the auto page size settle. Only rebuild when
+    # the grid has nothing mounted yet.
+    if triggered_id == "dashboard-tick" and state.items:
         return dash.no_update
-    return build_inventory_table(state, theme_name)
+    # Lessons and the simulator configure the grid differently (autoHeight versus a
+    # fixed height with auto page size). Since Dash 4.5 a returned grid with the same
+    # id is updated in place, and AG Grid keeps the lesson's measured body height, so
+    # the simulator showed only a few rows per page. Remount it as Dash 4.4 did.
+    return dash.remount(build_inventory_table(state))
+
+
+def advance_days(state, days: int) -> int:
+    """Tick ``days`` simulated days, stopping early when a lesson ends.
+
+    Returns how many items ASQ month-end changed along the way.
+    """
+    asq_changed = 0
+    for _ in range(days):
+        summary = tick_state(state)
+        asq_changed += summary["asq_changed"]
+        if summary.get("lesson_completed"):
+            state.is_initialized = False
+            break
+    return asq_changed
+
+
+def _requested_days(tick_request) -> int:
+    try:
+        days = int(tick_request.get("days") or 1)
+    except TypeError, ValueError:
+        days = 1
+    return min(SIM_MAX_DAYS_PER_UPDATE, max(1, days))
 
 
 def _snapshot_open_state(snapshot_open_data) -> bool:
@@ -92,6 +130,8 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         State("inventory-graph", "figure"),
         State("lesson-snapshot-open-store", "data"),
         prevent_initial_call="initial_duplicate",
+        # The figure State makes the request ~13 KB; gzip it in the browser.
+        compress_payload=True,
     )
     def render_dashboard(
         client_data,
@@ -105,14 +145,14 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         state = ctx.repository.get_or_create(session_id) if session_id else default_state()
         theme_name = ctx.theme_name(theme)
         return (
-            f"Day: {state.day}",
+            _day_label(state),
             refresh_inventory_figure(state, theme_name, current_figure),
             inventory_graph_style(state),
             service_card_children(state, _snapshot_open_state(snapshot_open_data)),
             costs_card_children(state),
             sales_card_children(state),
             build_kpi_strip(state),
-            _inventory_table_update(state, theme_name, dash_ctx.triggered_id),
+            _inventory_table_update(state, dash_ctx.triggered_id),
             build_exception_center(state),
         )
 
@@ -122,11 +162,43 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         State("user-data-store", "data"),
         prevent_initial_call=True,
     )
-    def refresh_lesson_inventory_rows(_dashboard_tick, client_data):
+    def refresh_inventory_rows(_dashboard_tick, client_data):
         state = ctx.current_state(client_data)
-        if active_level(state) is None:
+        if not state.items:
             raise PreventUpdate
         return build_inventory_rows(state)
+
+    # The browser asks for one update at a time (assets/sim_clock.js): the
+    # interval fires, the gate sends tick-request, and the next request waits for
+    # tick-ack. Without the gate, overlapping requests made Dash discard redraws.
+    app.clientside_callback(
+        ClientsideFunction(namespace="imsimSimClock", function_name="onInterval"),
+        Output("tick-request", "data"),
+        Input("interval-component", "n_intervals"),
+        State("sim-pace", "data"),
+        State("interval-component", "disabled"),
+        prevent_initial_call=True,
+    )
+    app.clientside_callback(
+        ClientsideFunction(namespace="imsimSimClock", function_name="onAck"),
+        Output("tick-clock-sink", "data"),
+        Input("tick-ack", "data"),
+        State("sim-pace", "data"),
+        State("interval-component", "disabled"),
+        prevent_initial_call=True,
+    )
+    # The grid only exists once a lesson or the simulator has rendered it, so the
+    # tick hands its rows to a store and the browser copies them in.
+    app.clientside_callback(
+        """
+        function(rows) {
+          return rows ? rows : window.dash_clientside.no_update;
+        }
+        """,
+        Output("inventory-table-grid", "rowData", allow_duplicate=True),
+        Input("inventory-rows-store", "data"),
+        prevent_initial_call=True,
+    )
 
     @app.callback(
         [
@@ -136,65 +208,105 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("start-button", "className", allow_duplicate=True),
             Output("start-button", "disabled", allow_duplicate=True),
             Output("lesson-compact-summary", "children", allow_duplicate=True),
-            Output("dashboard-tick", "data", allow_duplicate=True),
             Output("session-revision", "data", allow_duplicate=True),
             Output("asq-apply-feedback", "children", allow_duplicate=True),
             Output("interval-component", "disabled", allow_duplicate=True),
+            Output("inventory-graph", "figure", allow_duplicate=True),
+            Output("service-card", "children", allow_duplicate=True),
+            Output("costs-card", "children", allow_duplicate=True),
+            Output("sales-card", "children", allow_duplicate=True),
+            Output("kpi-strip", "children", allow_duplicate=True),
+            Output("exception-center-shell", "children", allow_duplicate=True),
+            Output("inventory-rows-store", "data"),
+            Output("tick-ack", "data"),
         ],
-        Input("interval-component", "n_intervals"),
+        Input("tick-request", "data"),
         State("user-data-store", "data"),
-        State("dashboard-tick", "data"),
         State("session-revision", "data"),
+        State("theme-store", "data"),
+        State("inventory-graph", "figure"),
+        State("lesson-snapshot-open-store", "data"),
         prevent_initial_call=True,
+        # Every tick sends the current figure (~11 KB) so the server can patch it.
+        # Dash 4.5 gzips requests over 5 KB in the browser before sending them.
+        compress_payload=True,
     )
-    def update_on_interval(n_intervals, client_data, dashboard_tick, session_revision):
-        if not n_intervals:
+    def advance_simulation(
+        tick_request,
+        client_data,
+        session_revision,
+        theme,
+        current_figure,
+        snapshot_open_data,
+    ):
+        """Advance the requested days and return the whole dashboard in one response.
+
+        Every exit answers on tick-ack so the browser's clock can send the next
+        request; ``running`` tells it whether to keep going.
+        """
+        if not isinstance(tick_request, dict):
             raise PreventUpdate
-        session_id, state = ctx.require_session(client_data)
-        if not state.is_initialized or not state.items:
-            raise PreventUpdate
-        summary = tick_state(state)
-        if summary.get("lesson_completed"):
-            state.is_initialized = False
-        ctx.persist_state(session_id, state)
+        seq = tick_request.get("seq")
+        output_count = len(dash_ctx.outputs_list)
+
+        def ack_only(running: bool):
+            return (*([dash.no_update] * (output_count - 1)), {"seq": seq, "running": running})
+
+        session_id = (client_data or {}).get("uuid")
+        if not session_id:
+            return ack_only(False)
+        try:
+            session_id, state = ctx.require_session(client_data)
+        except PreventUpdate:
+            return ack_only(False)
+        if not state.items:
+            return ack_only(False)
+
+        asq_changed = 0
+        if state.is_initialized:
+            asq_changed = advance_days(state, _requested_days(tick_request))
+            try:
+                ctx.persist_state(session_id, state)
+            except PreventUpdate:
+                # Another process saved this session first. Drop this update; the
+                # next request reloads the saved state.
+                return ack_only(True)
+        elif not ctx.lesson_terminal(state):
+            return ack_only(False)
+        # A request that was already on its way when the lesson ended lands here.
+        # Return the terminal UI again without advancing or saving the session.
         feedback = dash.no_update
-        if summary["asq_changed"]:
+        if asq_changed:
             feedback = dbc.Alert(
-                f"ASQ month-end applied on {summary['asq_changed']} item(s).",
+                f"ASQ month-end applied on {asq_changed} item(s).",
                 color="info",
                 duration=4000,
             )
-        next_tick = ctx.next_session_revision(dashboard_tick)
-        interval_disabled = not state.is_initialized
         start_label, start_class, start_disabled = _start_button_view(state, ctx)
-        immediate_ui = (
-            f"Day: {state.day}",
+        in_lesson = state.training.current_view != "simulator"
+        theme_name = ctx.theme_name(theme)
+        return (
+            _day_label(state),
             _status_label(state),
             start_label,
             start_class,
             start_disabled,
-        )
-        compact_summary = (
-            dash.no_update
-            if state.training.current_view == "simulator"
-            else lesson_compact_summary_children(state)
-        )
-        if state.training.current_view == "simulator":
-            return (
-                *immediate_ui,
-                compact_summary,
-                next_tick,
-                dash.no_update,
-                feedback,
-                interval_disabled,
-            )
-        return (
-            *immediate_ui,
-            compact_summary,
-            next_tick,
-            _lesson_tick_session_revision(summary, session_revision, ctx),
+            lesson_compact_summary_children(state) if in_lesson else dash.no_update,
+            (
+                _lesson_tick_session_revision(ctx.lesson_terminal(state), session_revision, ctx)
+                if in_lesson
+                else dash.no_update
+            ),
             feedback,
-            interval_disabled,
+            not state.is_initialized,
+            refresh_inventory_figure(state, theme_name, current_figure),
+            service_card_children(state, _snapshot_open_state(snapshot_open_data)),
+            costs_card_children(state),
+            sales_card_children(state),
+            build_kpi_strip(state),
+            build_exception_center(state),
+            build_inventory_rows(state),
+            {"seq": seq, "running": state.is_initialized},
         )
 
     @app.callback(
@@ -263,6 +375,7 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
     @app.callback(
         [
             Output("interval-component", "interval"),
+            Output("sim-pace", "data"),
             Output("sim-speed-readout", "children"),
         ],
         Input("sim-speed-slider", "value"),
@@ -270,22 +383,5 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
     def set_sim_speed(ticks_per_second):
         if ticks_per_second is None:
             raise PreventUpdate
-        ticks_per_second = max(0.5, float(ticks_per_second))
-        interval_ms = int(round(1000.0 / ticks_per_second))
-        label = (
-            "1 tick/sec"
-            if abs(ticks_per_second - 1.0) < 1e-9
-            else f"{ticks_per_second:.1f} ticks/sec"
-        )
-        return interval_ms, label
-
-    @app.callback(
-        Output("asq-collapse", "is_open"),
-        Input("toggle-asq-collapse", "n_clicks"),
-        State("asq-collapse", "is_open"),
-        prevent_initial_call=True,
-    )
-    def toggle_asq_collapse(n_clicks, is_open):
-        if not n_clicks:
-            raise PreventUpdate
-        return not is_open
+        pace = sim_pace(ticks_per_second)
+        return pace["interval_ms"], pace, sim_speed_readout(ticks_per_second)

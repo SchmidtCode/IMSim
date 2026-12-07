@@ -11,7 +11,7 @@ from .layout_academy import (
     lesson_shell,
     reference_modal,
 )
-from .layout_dashboard import dashboard_shell, simulator_shell
+from .layout_dashboard import SIM_SPEED_DEFAULT, dashboard_shell, sim_pace
 from .layout_modals import add_item_modal, custom_order_modal, po_overview_modal
 
 
@@ -19,9 +19,13 @@ def _stores_and_intervals(config: IMSimConfig) -> list:
     return [
         dcc.Store(id="user-data-store", storage_type="local", data={}),
         dcc.Store(id="page-load", data=0),
-        dcc.Store(id="gh-footer-store", storage_type="local", data=True),
+        dcc.Store(id="gh-footer-store", storage_type="local", data=False),
         dcc.Store(id="upload-preview-data"),
-        dcc.Store(id="theme-store", storage_type="local", data="light"),
+        # Explicit light/dark choice, kept across visits. Empty means follow the OS.
+        dcc.Store(id="theme-preference-store", storage_type="local", data=None),
+        dcc.Store(id="system-theme-store", data=None),
+        # The theme in effect for this page, resolved in the browser.
+        dcc.Store(id="theme-store", data="light"),
         dcc.Store(id="session-revision", data=0),
         dcc.Store(id="dashboard-layout-revision", data=0),
         dcc.Store(id="dashboard-tick", data=0),
@@ -29,7 +33,18 @@ def _stores_and_intervals(config: IMSimConfig) -> list:
         dcc.Store(id="view-scroll-store"),
         dcc.Store(id="view-scroll-sink"),
         dcc.Store(id="page-lifecycle-store", data={"active": True, "reason": "initial"}),
-        dcc.Interval(id="interval-component", interval=1000, disabled=True),
+        # The simulation clock. A clientside gate (assets/sim_clock.js) turns its
+        # fires into tick-request, one at a time; the server answers on tick-ack.
+        dcc.Interval(
+            id="interval-component",
+            interval=sim_pace(SIM_SPEED_DEFAULT)["interval_ms"],
+            disabled=True,
+        ),
+        dcc.Store(id="sim-pace", data=sim_pace(SIM_SPEED_DEFAULT)),
+        dcc.Store(id="tick-request"),
+        dcc.Store(id="tick-ack"),
+        dcc.Store(id="tick-clock-sink"),
+        dcc.Store(id="inventory-rows-store"),
         dcc.Interval(
             id="shutdown-poll",
             interval=1000,
@@ -49,7 +64,6 @@ def build_layout(config: IMSimConfig):
                 academy_menu_shell(initial_state),
                 lesson_shell(),
                 reference_modal(),
-                simulator_shell(),
                 dashboard_shell(),
                 add_item_modal(),
                 custom_order_modal(),

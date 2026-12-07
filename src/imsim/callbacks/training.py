@@ -16,9 +16,11 @@ from ..services.training import (
     build_level_state,
     build_simulator_state,
     is_action_allowed,
+    next_playable_lesson,
     reset_progress_state,
     simulator_view_allowed,
     unlock_all_academy_levels,
+    uses_simulator_layout,
     visible_columns,
     visible_panels,
 )
@@ -41,9 +43,12 @@ def dashboard_shell_class_name(state) -> str:
         level = active_level(state)
         variant = active_layout_variant(state).replace("_", "-")
         level_class = f" lesson-level-{level.index}" if level is not None else ""
-        return f"{dashboard_class} lesson-dashboard{level_class} lesson-layout-{variant}"
+        layout_class = " simulator-layout" if uses_simulator_layout(state) else ""
+        return (
+            f"{dashboard_class} lesson-dashboard{level_class} lesson-layout-{variant}{layout_class}"
+        )
     if state.training.current_view == "simulator":
-        return f"{dashboard_class} simulator-dashboard"
+        return f"{dashboard_class} simulator-dashboard simulator-layout"
     return dashboard_class
 
 
@@ -73,7 +78,7 @@ def _dashboard_item_signature(item) -> dict[str, float]:
             "safety_allowance",
             "standard_pack",
             "hits_per_month",
-            "daily_ur",
+            "daily_usage_rate",
             "op",
             "lp",
             "eoq",
@@ -148,6 +153,11 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("asq-max-diff", "value"),
             Output("asq-period-days", "value"),
             Output("asq-include-transfers", "value"),
+            Output("day-basis-input", "value"),
+            Output("daily-usage-day-basis-input", "value"),
+            Output("lead-time-day-basis-input", "value"),
+            Output("review-cycle-day-basis-input", "value"),
+            Output("asq-day-basis-input", "value"),
             Output("review-cycle-override-input", "value"),
             Output("review-cycle-override-indicator", "children"),
             Output("review-cycle-override-indicator", "style"),
@@ -161,12 +171,12 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         override = settings.review_cycle_override_days
         override_active = override is not None
         return (
-            settings.r_cycle,
-            settings.r_cost,
-            settings.k_cost * 100.0,
+            settings.review_cycle_days,
+            settings.replenishment_cost,
+            settings.carrying_cost_rate * 100.0,
             settings.stockout_penalty,
             settings.expedite_rate * 100.0,
-            settings.gm * 100.0,
+            settings.gross_margin * 100.0,
             settings.realization * 100.0,
             settings.auto_po_enabled if is_action_allowed(state, "auto_po") else False,
             settings.asq.enabled,
@@ -174,7 +184,12 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             settings.asq.max_amount_diff,
             settings.asq.period_days,
             settings.asq.include_transfers,
-            override or settings.r_cycle,
+            settings.day_basis,
+            settings.daily_usage_day_basis_override,
+            settings.lead_time_day_basis_override,
+            settings.review_cycle_day_basis_override,
+            settings.asq.day_basis_override,
+            override or settings.review_cycle_days,
             f"Review Cycle Override Active: {override} days" if override_active else "",
             {} if override_active else {"display": "none"},
         )
@@ -221,6 +236,8 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         ],
         [
             *level_button_inputs,
+            Input("academy-up-next", "n_clicks", allow_optional=True),
+            Input("next-lesson-button", "n_clicks"),
             Input("academy-simulator-button", "n_clicks"),
             Input("return-to-menu-button", "n_clicks"),
             Input("simulator-return-button", "n_clicks"),
@@ -234,6 +251,8 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         *input_values, client_data, session_revision = callback_args
         level_clicks = input_values[: len(levels)]
         (
+            up_next_clicks,
+            next_lesson_clicks,
             open_simulator_clicks,
             lesson_return_clicks,
             simulator_return_clicks,
@@ -249,6 +268,8 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
                     f"academy-level-{level.index}-button": click_count
                     for level, click_count in zip(levels, level_clicks, strict=True)
                 },
+                "academy-up-next": up_next_clicks,
+                "next-lesson-button": next_lesson_clicks,
                 "academy-simulator-button": open_simulator_clicks,
                 "return-to-menu-button": lesson_return_clicks,
                 "simulator-return-button": simulator_return_clicks,
@@ -260,6 +281,16 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
         session_id, state = ctx.require_session(client_data)
         if trig == "academy-reset-progress-button":
             next_state = reset_progress_state()
+        elif trig == "academy-up-next":
+            level = next_playable_lesson(state.training)
+            if level is None or state.training.current_view != "main_menu":
+                raise PreventUpdate
+            next_state = build_level_state(level.level_id, state.training)
+        elif trig == "next-lesson-button":
+            level = active_level(state)
+            if not level or state.training.lesson_status != "passed" or level.index >= len(levels):
+                raise PreventUpdate
+            next_state = build_level_state(levels[level.index].level_id, state.training)
         elif trig == "academy-simulator-button":
             if not simulator_view_allowed(state.training):
                 raise PreventUpdate
@@ -424,7 +455,6 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("lesson-objectives", "children"),
             Output("lesson-locked", "children"),
             Output("lesson-intro-modal", "is_open"),
-            Output("simulator-copy", "children"),
             Output("experience-kicker", "children"),
             Output("experience-title", "children"),
             Output("experience-copy", "children"),
@@ -461,6 +491,9 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             *level_card_outputs,
             Output("academy-simulator-card", "children"),
             Output("academy-simulator-button", "disabled"),
+            Output("next-lesson-button", "hidden"),
+            Output("next-lesson-button", "children"),
+            Output("academy-simulator-button", "children"),
             Output("advanced-sandbox-copy", "children"),
             Output("interval-component", "disabled", allow_duplicate=True),
             Output("dashboard-layout-revision", "data"),
@@ -481,13 +514,16 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             level.summary if level is not None else "Start a lesson from the academy menu."
         )
         if is_simulator:
-            experience_title = "Simulator control deck"
+            experience_title = "Simulator"
             experience_copy = (
                 "Free play, imports, and the sandbox reward controls are now available."
             )
         elif level is not None:
             experience_title = level.title
-            experience_copy = level.summary
+            experience_copy = [
+                level.summary,
+                html.Span(level.formula, className="lesson-compact-chip hero-formula"),
+            ]
         else:
             experience_title = "Lesson control deck"
             experience_copy = "Use the academy menu to start a lesson."
@@ -499,15 +535,15 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             else "Place Guided Reorder"
         )
         graph_title = (
-            "On-hand lesson trend"
+            "On-Hand Lesson Trend"
             if level is not None and level.index == 1
             else (
-                "Fill-rate service view"
+                "Fill-Rate Service View"
                 if level is not None and level.index == 3
-                else ("Inventory signal map")
+                else ("Inventory Signal Map")
             )
         )
-        service_panel_title = "Lesson snapshot" if level is not None else "Service"
+        service_panel_title = "Lesson Snapshot" if level is not None else "Service"
         start_label, start_class = ctx.start_button_state(
             state,
             running=state.is_initialized,
@@ -515,17 +551,6 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             resumable=(
                 not state.is_initialized and state.day > 1 and not is_menu and not lesson_terminal
             ),
-        )
-        simulator_copy = (
-            (
-                "The full IM dashboard is unlocked. Auto purchase orders remain off by "
-                "default and live in the sandbox section."
-            )
-            if state.training.auto_po_reward_unlocked
-            else (
-                "The full IM dashboard is unlocked. Auto purchase orders stay hidden "
-                "until certification is completed."
-            )
         )
         sandbox_copy = (
             "Sandbox reward: auto purchase orders are unlocked here, but they still default to off."
@@ -561,7 +586,6 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             lesson_objective_children(state),
             lesson_locked_children(state),
             state.training.current_view == "lesson" and not state.training.lesson_intro_dismissed,
-            simulator_copy,
             experience_kicker_text(state, level),
             experience_title,
             experience_copy,
@@ -576,7 +600,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             po_label,
             graph_title,
             service_panel_title,
-            "Planner grid"
+            "Inventory"
             if is_simulator or (level is not None and (level.index == 2 or level.index >= 6))
             else "Lesson items",
             ctx.panel_style("actions" in panels),
@@ -603,6 +627,11 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             *[academy_level_card_children(level.index, state) for level in levels],
             simulator_unlock_children(state),
             not state.training.simulator_unlocked,
+            not (level and level.index < len(levels) and state.training.lesson_status == "passed"),
+            f"Next: Lesson {level.index + 1} {levels[level.index].title}"
+            if level and level.index < len(levels)
+            else "Next lesson",
+            "Open Simulator" if state.training.simulator_unlocked else "Locked",
             sandbox_copy,
             interval_disabled,
             _dashboard_layout_revision_update(state, dashboard_layout_revision, ctx),

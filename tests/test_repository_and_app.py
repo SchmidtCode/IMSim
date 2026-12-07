@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -16,9 +18,27 @@ from imsim.repository import (
     FileSessionRepository,
     InvalidSessionIdError,
     SessionConflictError,
+    SessionRepository,
     create_session_repository,
 )
 from imsim.services.training import build_level_state
+
+
+def test_session_repository_requires_storage_methods():
+    class PartialRepository(SessionRepository):
+        def get_or_create(self, session_id):
+            raise NotImplementedError
+
+    with pytest.raises(TypeError, match="pause_all"):
+        PartialRepository()
+
+
+def test_repositories_share_the_session_repository_base(test_config):
+    repo = create_session_repository(test_config)
+
+    assert isinstance(repo, FileSessionRepository)
+    assert isinstance(repo, SessionRepository)
+    assert issubclass(DatabaseSessionRepository, SessionRepository)
 
 
 def test_repository_persists_state(test_config):
@@ -109,6 +129,56 @@ def test_file_repository_retries_transient_replace_denial(test_config, monkeypat
 
     assert attempts == 2
     assert repo.get_or_create("flaky").day == 12
+
+
+def test_file_repository_saves_to_other_sessions_while_one_is_writing(test_config, monkeypatch):
+    """A slow write for one session must not hold up another session's save."""
+    repo = FileSessionRepository(test_config)
+    alpha = repo.get_or_create("alpha")
+    beta = repo.get_or_create("beta")
+    alpha_writing = threading.Event()
+    release_alpha = threading.Event()
+    original_write = FileSessionRepository._write_path
+
+    def slow_alpha_write(self, path, data):
+        if path.stem == "alpha":
+            alpha_writing.set()
+            assert release_alpha.wait(10)
+        original_write(self, path, data)
+
+    monkeypatch.setattr(FileSessionRepository, "_write_path", slow_alpha_write)
+    alpha_thread = threading.Thread(target=repo.save, args=("alpha", alpha))
+    alpha_thread.start()
+    try:
+        assert alpha_writing.wait(5)
+        beta.day = 7
+        beta_thread = threading.Thread(target=repo.save, args=("beta", beta))
+        beta_thread.start()
+        beta_thread.join(timeout=5)
+        assert not beta_thread.is_alive()
+    finally:
+        release_alpha.set()
+        alpha_thread.join(timeout=5)
+    assert repo.get_or_create("beta").day == 7
+    assert repo.get_or_create("alpha").revision == 2
+
+
+def test_file_repository_checks_revision_when_it_is_not_first_in_the_file(test_config):
+    """Session files written in another key order still get the revision check."""
+    repo = FileSessionRepository(test_config)
+    state = repo.get_or_create("reordered")
+    path = repo.path_for("reordered")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["revision"] = 5
+    reordered = {key: value for key, value in data.items() if key != "revision"}
+    reordered["revision"] = 5
+    path.write_text(json.dumps(reordered), encoding="utf-8")
+
+    with pytest.raises(SessionConflictError):
+        repo.save("reordered", state)
+    state.revision = 5
+    repo.save("reordered", state)
+    assert repo.get_or_create("reordered").revision == 6
 
 
 def test_database_repository_persists_state(tmp_path):
@@ -232,7 +302,7 @@ def test_dash_layout_and_admin_status(client):
     assert "reference-modal" in payload
     assert "academy-reference-button" in payload
     assert "experience-reference-button" in payload
-    assert "simulator-reference-button" in payload
+    assert "next-lesson-button" in payload
     assert "view-scroll-store" in payload
     assert "review-cycle-override-input" in payload
     assert "review-cycle-override-indicator" in payload
@@ -264,14 +334,6 @@ def test_pause_session_endpoint_rejects_invalid_session_id(client):
 
     assert response.status_code == 400
     assert response.get_json() == {"ok": False, "reason": "invalid_session"}
-
-
-def test_dash_component_suites_are_warmed(dash_app):
-    registered = dash_app.registered_paths
-
-    assert "dash" in registered
-    assert "dash_ag_grid" in registered
-    assert "dash_bootstrap_components" in registered
 
 
 def test_shutdown_endpoint_disabled_by_default(client):
@@ -493,3 +555,75 @@ def test_responses_include_security_headers(client):
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
     assert response.headers["Permissions-Policy"] == "camera=(), geolocation=(), microphone=()"
     assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+
+
+def test_session_lock_is_shared_per_session(test_config):
+    repository = FileSessionRepository(test_config)
+
+    assert repository.session_lock("alpha") is repository.session_lock("alpha")
+    assert repository.session_lock("alpha") is not repository.session_lock("beta")
+    with pytest.raises(InvalidSessionIdError):
+        repository.session_lock("../bad")
+
+
+def test_callback_session_lock_is_held_until_the_request_ends(test_config):
+    import threading
+
+    from imsim.callbacks.common import CallbackRegistrarContext, release_session_locks
+
+    app = create_app(test_config)
+    repository = app.server.extensions["imsim_repository"]
+    ctx = CallbackRegistrarContext(app=app, repository=repository, maintenance=None)
+    lock = repository.session_lock("locked-session")
+
+    def free_from_another_thread() -> bool:
+        result = []
+
+        def probe():
+            acquired = lock.acquire(blocking=False)
+            if acquired:
+                lock.release()
+            result.append(acquired)
+
+        thread = threading.Thread(target=probe)
+        thread.start()
+        thread.join()
+        return result[0]
+
+    with app.server.test_request_context("/_dash-update-component", method="POST"):
+        ctx.require_session({"uuid": "locked-session"})
+        assert not free_from_another_thread()
+        release_session_locks()
+        assert free_from_another_thread()
+
+
+def test_component_bundles_are_served_before_the_first_page_render(dash_app):
+    """create_app warms Dash's component bundle registry with private Dash methods.
+
+    Under multi-worker Gunicorn, a bundle request can land on a worker that has not
+    rendered the index page yet. Dash only registers bundle paths while rendering
+    that page, so without the warm-up the request 404s. This fails if a Dash
+    upgrade renames those methods or stops registering paths through them.
+    """
+    client = dash_app.server.test_client()
+    for package in ("dash", "dash_ag_grid", "dash_bootstrap_components", "plotly"):
+        paths = [
+            path for path in dash_app.registered_paths.get(package, ()) if path.endswith(".js")
+        ]
+        assert paths, f"{package} has no registered bundles"
+        response = client.get(f"/_dash-component-suites/{package}/{paths[0]}")
+        assert response.status_code == 200, (package, paths[0], response.status_code)
+
+
+def test_responses_are_compressed_for_clients_that_accept_it(dash_app):
+    """The JavaScript bundles are most of the first page load; they go out compressed."""
+    client = dash_app.server.test_client()
+    bundle = next(
+        path for path in dash_app.registered_paths["plotly"] if path.endswith("plotly.min.js")
+    )
+    url = f"/_dash-component-suites/plotly/{bundle}"
+    compressed = client.get(url, headers={"Accept-Encoding": "gzip"})
+    plain = client.get(url)
+
+    assert compressed.headers.get("Content-Encoding") == "gzip"
+    assert len(compressed.data) < len(plain.data) / 2

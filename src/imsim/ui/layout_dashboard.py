@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from typing import Any
 
 import dash_bootstrap_components as dbc
@@ -14,6 +15,53 @@ from .primitives import (
     shell_card,
     toggle_field,
 )
+
+# Ticks per second. The floor allows one simulated day every four seconds.
+SIM_SPEED_MIN = 0.25
+SIM_SPEED_MAX = 6.0
+SIM_SPEED_STEP = 0.25
+SIM_SPEED_DEFAULT = 1.0
+
+
+# The dashboard redraws at most this many times per second. Faster speeds move
+# several days per redraw, so every update is the same size and the browser never
+# falls behind the server.
+SIM_MAX_UPDATES_PER_SECOND = 4.0
+
+
+def clamp_sim_speed(ticks_per_second: float) -> float:
+    return min(SIM_SPEED_MAX, max(SIM_SPEED_MIN, float(ticks_per_second)))
+
+
+def sim_pace(ticks_per_second: float) -> dict[str, int]:
+    """How a speed is delivered: whole days per update and the time between updates.
+
+    Up to ``SIM_MAX_UPDATES_PER_SECOND`` every update is one day. Above it, the
+    days per update grow with the speed, and the gap stretches to match, so the
+    simulated rate stays exact while the redraw rate stays between half the cap
+    and the cap.
+    """
+    ticks_per_second = clamp_sim_speed(ticks_per_second)
+    days = max(1, math.ceil(ticks_per_second / SIM_MAX_UPDATES_PER_SECOND - 1e-9))
+    return {"days": days, "interval_ms": int(round(1000.0 * days / ticks_per_second))}
+
+
+def sim_speed_label(ticks_per_second: float) -> str:
+    if abs(ticks_per_second - 1.0) < 1e-9:
+        return "1 tick/sec"
+    return f"{ticks_per_second:g} ticks/sec"
+
+
+def sim_speed_readout(ticks_per_second: float) -> str | list:
+    days = sim_pace(ticks_per_second)["days"]
+    label = sim_speed_label(clamp_sim_speed(ticks_per_second))
+    if days == 1:
+        return label
+    return [label, html.Span(f"· {days} days per update", className="speed-readout-note")]
+
+
+SIM_MAX_DAYS_PER_UPDATE = sim_pace(SIM_SPEED_MAX)["days"]
+
 
 _GRAPH_CONFIG = {
     "responsive": True,
@@ -68,6 +116,12 @@ _ASQ_CONTROLS = (
     ),
     ("number", "Period Days", "asq-period-days", {"value": 30, "min_value": 1}),
     (
+        "number",
+        "Days per month",
+        "asq-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
         "toggle",
         "Include transfers in ASQ",
         "asq-include-transfers",
@@ -120,7 +174,6 @@ def _command_rail_panel() -> html.Div:
     return _dashboard_panel(
         "actions-panel",
         [
-            html.Div("Command rail", className="panel-label"),
             html.H3("Operations", className="panel-title"),
             html.Div(
                 [
@@ -139,11 +192,11 @@ def _command_rail_panel() -> html.Div:
                     _wrapped_action(
                         "PO Overview",
                         "po-overview-button",
-                        "dark",
+                        "secondary",
                         "po-overview-wrap",
                     ),
                     _wrapped_action(
-                        "Add / import items",
+                        "Add / Import Items",
                         "add-item-button",
                         "light",
                         "add-item-wrap",
@@ -153,6 +206,49 @@ def _command_rail_panel() -> html.Div:
                 ]
             ),
         ],
+    )
+
+
+_DAY_BASIS_OVERRIDE_CONTROLS = (
+    (
+        "number",
+        "Daily usage days/month",
+        "daily-usage-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
+        "number",
+        "Lead time demand days/month",
+        "lead-time-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+    (
+        "number",
+        "Review cycle demand days/month",
+        "review-cycle-day-basis-input",
+        {"min_value": 1, "step": 1, "placeholder": "Default"},
+    ),
+)
+
+
+def _day_basis_controls() -> html.Div:
+    return html.Div(
+        [
+            number_field(
+                "Days per month",
+                "day-basis-input",
+                value=30,
+                min_value=1,
+                step=1,
+                class_name="mb-2",
+            ),
+            html.Div(
+                "Leave an area blank to use the default days per month.",
+                className="helper-copy mb-2",
+            ),
+            *_controls(_DAY_BASIS_OVERRIDE_CONTROLS),
+        ],
+        id="day-basis-shell",
     )
 
 
@@ -178,32 +274,16 @@ def _auto_po_controls() -> html.Div:
     )
 
 
-def _asq_controls() -> html.Div:
-    return html.Div(
+def _asq_controls() -> html.Details:
+    return html.Details(
         [
-            action_button(
-                "ASQ Adjuster Settings",
-                "toggle-asq-collapse",
-                "secondary",
-                class_name="button-block mb-2",
-            ),
-            dbc.Collapse(
-                html.Div(
-                    [
-                        *_controls(_ASQ_CONTROLS),
-                        action_button(
-                            "Apply ASQ Now",
-                            "apply-asq-button",
-                            "info",
-                            class_name="button-block",
-                        ),
-                    ]
-                ),
-                id="asq-collapse",
-                is_open=False,
-            ),
+            html.Summary("ASQ Adjuster Settings"),
+            *_controls(_ASQ_CONTROLS),
+            action_button("Apply ASQ Now", "apply-asq-button", "info", class_name="button-block"),
         ],
         id="asq-controls-shell",
+        className="policy-settings",
+        open=False,
     )
 
 
@@ -211,18 +291,24 @@ def _policy_panel() -> html.Div:
     return _dashboard_panel(
         "policy-panel",
         [
-            html.Div("Policy", className="panel-label"),
-            html.H3("Global parameters", className="panel-title"),
-            *_controls(_POLICY_CONTROLS),
-            _auto_po_controls(),
-            _asq_controls(),
-            html.Div(id="update-params-conf", className="mt-3"),
-            action_button(
-                "Update Parameters",
-                "update-params-button",
-                "primary",
-                class_name="button-block mt-2",
+            html.Details(
+                [
+                    html.Summary("Global Parameters"),
+                    *_controls(_POLICY_CONTROLS),
+                    _day_basis_controls(),
+                    _auto_po_controls(),
+                    html.Div(id="update-params-conf", className="mt-3"),
+                    action_button(
+                        "Apply Changes",
+                        "update-params-button",
+                        "primary",
+                        class_name="button-block mt-2",
+                    ),
+                ],
+                open=False,
+                className="policy-settings",
             ),
+            _asq_controls(),
         ],
     )
 
@@ -233,24 +319,15 @@ def _session_panel() -> html.Div:
         [
             html.Div(
                 [
-                    html.Div("Session", className="panel-label"),
-                    action_button(
-                        "Dark mode",
-                        "theme-toggle",
-                        "ghost",
-                        class_name="theme-toggle-button button-sm",
-                    ),
-                ],
-                className="session-card-header",
-            ),
-            html.Div(
-                [
                     html.Div(
                         [
                             html.Div(
                                 "Day: 1",
                                 id="day-display",
                                 className="status-value",
+                            ),
+                            html.Div(
+                                id="lesson-compact-summary", className="lesson-compact-summary"
                             ),
                             html.Div(
                                 "Status: Paused",
@@ -264,19 +341,19 @@ def _session_panel() -> html.Div:
                         [
                             html.Div(
                                 "Simulation speed",
-                                className="control-label session-speed-label",
+                                className="panel-title",
                             ),
                             html.Div(
-                                "1 tick/sec",
+                                sim_speed_readout(SIM_SPEED_DEFAULT),
                                 id="sim-speed-readout",
                                 className="speed-readout",
                             ),
                             dcc.Slider(
                                 id="sim-speed-slider",
-                                min=0.5,
-                                max=6.0,
-                                step=0.5,
-                                value=1.0,
+                                min=SIM_SPEED_MIN,
+                                max=SIM_SPEED_MAX,
+                                step=SIM_SPEED_STEP,
+                                value=SIM_SPEED_DEFAULT,
                                 marks=None,
                                 updatemode="drag",
                                 allow_direct_input=False,
@@ -300,7 +377,7 @@ def _graph_panel() -> html.Div:
         [
             html.Div("Signal map", className="panel-label"),
             html.H3(
-                "Inventory signal map",
+                "Inventory Signal Map",
                 className="panel-title",
                 id="graph-panel-title",
             ),
@@ -352,7 +429,6 @@ def _detail_col(
     return dbc.Col(
         shell_card(
             [
-                html.Div(label, className="panel-label"),
                 html.H3(title, className="panel-title", **optional_id(title_id)),
                 html.Div(id=body_id),
             ],
@@ -361,40 +437,6 @@ def _detail_col(
         id=panel_id,
         className="dashboard-panel",
         lg=lg,
-    )
-
-
-def simulator_shell() -> html.Div:
-    return html.Div(
-        [
-            hero_card(
-                kicker="Simulator",
-                title="Simulator workspace",
-                title_id="simulator-title",
-                copy=(
-                    "Run the full inventory workspace with imports, policy controls, "
-                    "signal maps, and sandbox reward controls."
-                ),
-                copy_id="simulator-copy",
-                actions=[
-                    action_button(
-                        "Return to Academy",
-                        "simulator-return-button",
-                        "secondary",
-                        class_name="button-pill",
-                    ),
-                    action_button(
-                        "Reference",
-                        "simulator-reference-button",
-                        "ghost",
-                        class_name="button-pill",
-                    ),
-                ],
-                class_name="academy-shell mb-4",
-            )
-        ],
-        id="simulator-shell",
-        style={"display": "none"},
     )
 
 
@@ -410,6 +452,8 @@ def dashboard_shell() -> html.Div:
                     "Adjust the live controls, read the signals, and close the objective window."
                 ),
                 copy_id="experience-copy",
+                left_lg=6,
+                actions_lg=6,
                 actions=[
                     action_button(
                         "Start Lesson",
@@ -423,29 +467,44 @@ def dashboard_shell() -> html.Div:
                         "secondary",
                         class_name="button-pill",
                     ),
-                    action_button(
-                        "Reference",
-                        "experience-reference-button",
-                        "ghost",
-                        class_name="button-pill",
-                    ),
                     html.Div(
                         action_button(
                             "Return to Academy",
                             "return-to-menu-button",
-                            "ghost",
+                            "secondary",
                             class_name="button-pill",
                         ),
                         id="lesson-return-wrap",
                     ),
+                    html.Div(
+                        action_button(
+                            "Return to Academy",
+                            "simulator-return-button",
+                            "secondary",
+                            class_name="button-pill",
+                        ),
+                        id="simulator-shell",
+                        style={"display": "none"},
+                    ),
+                    html.Div(
+                        [
+                            action_button(
+                                "Dark mode",
+                                "theme-toggle",
+                                "ghost",
+                                class_name="theme-toggle-button button-sm",
+                            ),
+                            action_button(
+                                "Reference",
+                                "experience-reference-button",
+                                "ghost",
+                                class_name="button-pill",
+                            ),
+                        ],
+                        className="workspace-tools",
+                    ),
                 ],
                 class_name="hero-banner-card experience-banner-card",
-                extra_left=[
-                    html.Div(
-                        id="lesson-compact-summary",
-                        className="lesson-compact-summary mt-3",
-                    )
-                ],
             ),
             html.Div(id="kpi-strip", className="dashboard-kpi-strip"),
             dbc.Row(
@@ -496,7 +555,7 @@ def dashboard_shell() -> html.Div:
                                     _detail_col(
                                         panel_id="exceptions-panel",
                                         label="Exceptions",
-                                        title="Exception center",
+                                        title="Exception Center",
                                         body_id="exception-center-shell",
                                         lg=5,
                                     ),
@@ -509,6 +568,12 @@ def dashboard_shell() -> html.Div:
                     ),
                 ],
                 className="g-3 dashboard-main-layout",
+            ),
+            html.Button(
+                "Next lesson",
+                id="next-lesson-button",
+                hidden=True,
+                className="imsim-button button-primary button-pill next-lesson",
             ),
         ],
         id="dashboard-shell",

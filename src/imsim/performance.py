@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
+from dash import Patch
 from plotly.utils import PlotlyJSONEncoder
 
 from .config import IMSimConfig
@@ -38,7 +39,7 @@ from .services.training import (
 )
 from .ui.components import (
     build_exception_center,
-    build_inventory_table,
+    build_inventory_rows,
     build_kpi_strip,
     costs_card_children,
     refresh_inventory_figure,
@@ -75,6 +76,9 @@ class PerformanceOptions:
     render_every: int
     split_panel: str
     auto_po: bool
+    # tracemalloc slows every allocation down several times over, which inflates
+    # the stage timings. Only trace memory when the peak figure is wanted.
+    trace_memory: bool = False
 
     @property
     def render(self) -> bool:
@@ -138,7 +142,7 @@ class PerformanceResult:
     latency: LatencySummary
     stage_latency: dict[str, LatencySummary]
     payload: PayloadSummary
-    peak_allocated_mb: float
+    peak_allocated_mb: float | None
     session_dir: Path | None
     error_messages: tuple[str, ...]
 
@@ -458,7 +462,7 @@ def _render_full_server_snapshot(
         lambda: refresh_inventory_figure(state, "light", current_figure),
     )
     cards = _timed(result, "build_cards", lambda: _server_cards_payload(state))
-    grid = _timed(result, "build_grid", lambda: build_inventory_table(state, "light"))
+    grid = _timed(result, "build_grid", lambda: build_inventory_rows(state))
     exceptions = _timed(result, "build_exceptions", lambda: build_exception_center(state))
     payload = {
         "day": f"Day: {state.day}",
@@ -468,7 +472,7 @@ def _render_full_server_snapshot(
         "exceptions": exceptions,
     }
     _serialize_payload(result, payload)
-    return figure.to_plotly_json() if hasattr(figure, "to_plotly_json") else current_figure
+    return _figure_on_screen(figure, current_figure)
 
 
 def _render_split_panels(
@@ -485,19 +489,28 @@ def _render_split_panels(
             lambda: refresh_inventory_figure(state, "light", current_figure),
         )
         _serialize_payload(result, {"figure": figure})
-        next_figure = (
-            figure.to_plotly_json() if hasattr(figure, "to_plotly_json") else current_figure
-        )
+        next_figure = _figure_on_screen(figure, current_figure)
     if split_panel in {"all", "cards"}:
         cards = _timed(result, "build_cards", lambda: _server_cards_payload(state))
         _serialize_payload(result, cards)
     if split_panel in {"all", "grid"}:
-        grid = _timed(result, "build_grid", lambda: build_inventory_table(state, "light"))
+        grid = _timed(result, "build_grid", lambda: build_inventory_rows(state))
         _serialize_payload(result, {"grid": grid})
     if split_panel in {"all", "exceptions"}:
         exceptions = _timed(result, "build_exceptions", lambda: build_exception_center(state))
         _serialize_payload(result, {"exceptions": exceptions})
     return next_figure
+
+
+def _figure_on_screen(figure: Any, current_figure: Any) -> Any:
+    """The figure the browser holds after this update.
+
+    A Patch only carries changed data, so the layout the next tick compares
+    against is still the current figure's.
+    """
+    if isinstance(figure, Patch):
+        return current_figure
+    return figure.to_plotly_json() if hasattr(figure, "to_plotly_json") else current_figure
 
 
 def _server_cards_payload(state: SimulationState) -> dict[str, Any]:
@@ -525,7 +538,8 @@ def run_performance_test(
         else None
     )
     started = time.perf_counter()
-    tracemalloc.start()
+    if options.trace_memory:
+        tracemalloc.start()
 
     results: list[UserResult] = []
     result_lock = threading.Lock()
@@ -559,9 +573,10 @@ def run_performance_test(
         if threads:
             time.sleep(0.01)
 
-    current_allocated, peak_allocated = tracemalloc.get_traced_memory()
-    del current_allocated
-    tracemalloc.stop()
+    peak_allocated: int | None = None
+    if options.trace_memory:
+        _current_allocated, peak_allocated = tracemalloc.get_traced_memory()
+        tracemalloc.stop()
     wall_seconds = time.perf_counter() - started
     return _summarize_results(options, results, wall_seconds, peak_allocated, session_dir)
 
@@ -581,7 +596,7 @@ def _summarize_results(
     options: PerformanceOptions,
     results: Iterable[UserResult],
     wall_seconds: float,
-    peak_allocated: int,
+    peak_allocated: int | None,
     session_dir: Path | None,
 ) -> PerformanceResult:
     result_list = list(results)
@@ -611,7 +626,7 @@ def _summarize_results(
         latency=_latency_summary(latencies),
         stage_latency=stage_latency,
         payload=_payload_summary(payload_bytes),
-        peak_allocated_mb=peak_allocated / (1024 * 1024),
+        peak_allocated_mb=None if peak_allocated is None else peak_allocated / (1024 * 1024),
         session_dir=session_dir,
         error_messages=error_messages[:10],
     )
@@ -670,6 +685,7 @@ def _build_options(args: argparse.Namespace) -> PerformanceOptions:
         render_every=max(1, int(args.render_every)),
         split_panel=args.split_panel,
         auto_po=not args.no_auto_po,
+        trace_memory=args.trace_memory,
     )
 
 
@@ -697,7 +713,10 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--tick-rate",
         type=float,
         default=1.0,
-        help="Ticks per virtual user per second. Use 6 for the dashboard 6x setting.",
+        help=(
+            "Ticks per virtual user per second. Use 6 for the dashboard 6x setting, "
+            "with --render-every 2 to match its two days per update."
+        ),
     )
     parser.add_argument("--no-throttle", action="store_true", help="Run as fast as possible.")
     parser.add_argument("--workers", type=int, help="Concurrent worker threads. Defaults to users.")
@@ -742,6 +761,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--use-env-repository",
         action="store_true",
         help="Use IMSIM_DATABASE_URL/DATABASE_URL from the environment if present.",
+    )
+    parser.add_argument(
+        "--trace-memory",
+        action="store_true",
+        help=(
+            "Record peak allocations with tracemalloc. This slows the run down, so "
+            "stage timings are not representative while it is on."
+        ),
     )
     parser.add_argument(
         "--json-output",
@@ -874,7 +901,11 @@ def format_result(result: PerformanceResult) -> str:
         f"Behind-schedule ticks: {result.total_behind_schedule}",
         f"Save conflicts: {result.total_conflicts}",
         f"Errors: {result.total_errors}",
-        f"Peak traced allocations: {result.peak_allocated_mb:.2f} MiB",
+        (
+            f"Peak traced allocations: {result.peak_allocated_mb:.2f} MiB"
+            if result.peak_allocated_mb is not None
+            else "Peak traced allocations: not traced (pass --trace-memory)"
+        ),
     ]
     if result.error_messages:
         lines.append("Sample errors: " + " | ".join(result.error_messages[:3]))

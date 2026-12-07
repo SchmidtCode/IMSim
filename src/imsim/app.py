@@ -8,12 +8,12 @@ import dash
 import dash_ag_grid as dag
 import dash_bootstrap_components as dbc
 from dash import html
-from flask import Flask, abort, jsonify, request
+from flask import Flask, abort, jsonify, request, send_from_directory
 
 from .callbacks import register_callbacks
 from .config import IMSimConfig
 from .repository import InvalidSessionIdError, SessionConflictError, create_session_repository
-from .services.simulation import MaintenanceController
+from .services.maintenance import MaintenanceController
 from .ui.layout import build_layout
 
 
@@ -39,6 +39,10 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
         assets_folder=str(config.assets_dir),
         suppress_callback_exceptions=False,
         update_title="",
+        # gzip responses (flask-compress via dash[compress]). Callback responses
+        # shrink ~85% and the first page load's JavaScript bundles ~70%; Gunicorn
+        # doesn't compress, and a reverse proxy may not either.
+        compress=True,
     )
     app.title = "IMSim"
     app.layout = build_layout(config)
@@ -48,6 +52,10 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
     server.extensions["imsim_config"] = config
     server.extensions["imsim_repository"] = repository
     server.extensions["imsim_maintenance"] = maintenance
+
+    @server.get("/examples/sample-items.csv")
+    def download_sample_items():
+        return send_from_directory(config.examples_dir, "sample-items.csv", as_attachment=True)
 
     @server.after_request
     def apply_security_headers(response):
@@ -114,20 +122,25 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
         if not session_id:
             return jsonify({"ok": False, "reason": "missing_session"}), 400
 
+        try:
+            session_lock = repository.session_lock(session_id)
+        except InvalidSessionIdError:
+            return jsonify({"ok": False, "reason": "invalid_session"}), 400
         for _ in range(3):
-            try:
-                state = repository.get_or_create(session_id)
-            except InvalidSessionIdError:
-                return jsonify({"ok": False, "reason": "invalid_session"}), 400
-            if not state.is_initialized:
-                response = jsonify({"ok": True, "paused": False})
-                response.headers["Cache-Control"] = "no-store"
-                return response
-            state.is_initialized = False
-            try:
-                repository.save(session_id, state)
-            except InvalidSessionIdError, SessionConflictError:
-                continue
+            with session_lock:
+                try:
+                    state = repository.get_or_create(session_id)
+                except InvalidSessionIdError:
+                    return jsonify({"ok": False, "reason": "invalid_session"}), 400
+                if not state.is_initialized:
+                    response = jsonify({"ok": True, "paused": False})
+                    response.headers["Cache-Control"] = "no-store"
+                    return response
+                state.is_initialized = False
+                try:
+                    repository.save(session_id, state)
+                except InvalidSessionIdError, SessionConflictError:
+                    continue
             response = jsonify({"ok": True, "paused": True})
             response.headers["Cache-Control"] = "no-store"
             return response

@@ -21,3 +21,8 @@ updates:
       - /deploy/source
     schedule:
       interval: weekly
+    ignore:
+      # A new Postgres major version can't open the existing data volume; it needs a
+      # planned dump/restore or pg_upgrade (docs/deployment.md). Keep 18.x patches only.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
