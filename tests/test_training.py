@@ -1169,3 +1169,47 @@ def test_tick_patch_carries_the_same_data_as_a_full_build(level_id):
         if isinstance(expected, tuple):
             expected = list(expected)
         assert actual == expected, (level_id, index, key)
+
+
+def _menu_result_color(state) -> str:
+    from imsim.ui.academy_components import academy_result_children
+
+    return academy_result_children(state).color
+
+
+@pytest.mark.parametrize(("passed", "color"), [(True, "success"), (False, "warning")])
+def test_lesson_result_keeps_its_color_after_returning_to_the_menu(passed, color):
+    """Issue #93: a passed lesson showed a yellow alert on the Academy menu."""
+    from dataclasses import asdict
+
+    from imsim.services.training import LessonEvaluation
+
+    state = build_level_state("level-1")
+    evaluation = LessonEvaluation(
+        completed=True, passed=passed, title="Lesson done", message="", metric_rows=()
+    )
+    apply_lesson_evaluation(state, evaluation)
+    assert _menu_result_color(state) == color
+
+    # Returning to the menu resets lesson_status (callbacks/training.py).
+    state.training.lesson_status = "idle"
+    state.training.current_view = "main_menu"
+    assert _menu_result_color(state) == color
+
+    state.training = TrainingProfile.from_dict(asdict(state.training))
+    assert _menu_result_color(state) == color
+
+
+def test_academy_unlock_result_is_a_success_alert():
+    state = build_level_state("level-1")
+    unlock_all_academy_levels(state.training)
+    assert _menu_result_color(state) == "success"
+
+
+def test_results_saved_before_the_tone_existed_fall_back_to_a_neutral_color():
+    state = build_level_state("level-1")
+    legacy = {"last_result_title": "Lesson done", "lesson_status": "idle"}
+    state.training = TrainingProfile.from_dict(legacy)
+    assert _menu_result_color(state) == "info"
+    state.training = TrainingProfile.from_dict({**legacy, "last_result_tone": "purple"})
+    assert state.training.last_result_tone == ""

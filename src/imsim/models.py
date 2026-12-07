@@ -14,6 +14,7 @@ def _bool(value: Any) -> bool:
 
 
 DEFAULT_DAY_BASIS = 30.0
+RESULT_TONES = ("success", "warning", "info")
 
 
 def _day_basis(value: Any) -> float:
@@ -399,6 +400,9 @@ class TrainingProfile:
     lesson_intro_dismissed: bool = False
     last_result_title: str = ""
     last_result_message: str = ""
+    # Alert color for the result: "success", "warning" or "info". Stored with the
+    # message because returning to the menu resets lesson_status to "idle".
+    last_result_tone: str = ""
     guided_orders_placed: int = 0
     guided_orders_below_op: int = 0
     guided_orders_below_lp: int = 0
@@ -508,6 +512,11 @@ class TrainingProfile:
             lesson_intro_dismissed=_bool(data.get("lesson_intro_dismissed", False)),
             last_result_title=str(data.get("last_result_title", "")),
             last_result_message=str(data.get("last_result_message", "")),
+            last_result_tone=(
+                str(data.get("last_result_tone"))
+                if data.get("last_result_tone") in RESULT_TONES
+                else ""
+            ),
             guided_orders_placed=max(0, int(data.get("guided_orders_placed", 0))),
             guided_orders_below_op=max(0, int(data.get("guided_orders_below_op", 0))),
             guided_orders_below_lp=max(0, int(data.get("guided_orders_below_lp", 0))),

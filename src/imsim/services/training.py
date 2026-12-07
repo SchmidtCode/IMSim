@@ -899,6 +899,7 @@ def unlock_all_academy_levels(profile: TrainingProfile) -> TrainingProfile:
     profile.auto_po_reward_unlocked = True
     profile.lesson_status = "idle"
     profile.last_result_title = "Academy unlocked"
+    profile.last_result_tone = "success"
     profile.last_result_message = (
         "All lessons, simulator mode, and the sandbox reward controls are now available."
     )
@@ -1262,6 +1263,7 @@ def apply_lesson_evaluation(
     profile.lesson_status = "passed" if evaluation.passed else "failed"
     profile.last_result_title = evaluation.title
     profile.last_result_message = evaluation.message
+    profile.last_result_tone = "success" if evaluation.passed else "warning"
     state.is_initialized = False
     if not evaluation.passed:
         return evaluation
@@ -1393,6 +1395,7 @@ def build_level_state(level_id: str, profile: TrainingProfile | None = None) -> 
     progress.lesson_intro_dismissed = False
     progress.last_result_title = ""
     progress.last_result_message = ""
+    progress.last_result_tone = ""
     progress.guided_orders_placed = 0
     progress.guided_orders_below_op = 0
     progress.guided_orders_below_lp = 0
@@ -1414,6 +1417,7 @@ def build_simulator_state(profile: TrainingProfile | None = None) -> SimulationS
     progress.lesson_intro_dismissed = False
     progress.last_result_title = ""
     progress.last_result_message = ""
+    progress.last_result_tone = ""
     progress.guided_orders_placed = 0
     progress.guided_orders_below_op = 0
     progress.guided_orders_below_lp = 0

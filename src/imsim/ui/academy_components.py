@@ -293,16 +293,28 @@ def academy_progress_children(state: SimulationState) -> list:
     ]
 
 
+def result_alert_color(state: SimulationState) -> str:
+    """Alert color for the last lesson or academy result.
+
+    Uses the tone stored with the result, because returning to the menu resets
+    lesson_status. Sessions saved before the tone existed fall back to the
+    lesson status, and to a neutral "info" once that has been reset.
+    """
+    training = state.training
+    if training.last_result_tone:
+        return training.last_result_tone
+    return {"passed": "success", "failed": "warning"}.get(training.lesson_status, "info")
+
+
 def academy_result_children(state: SimulationState):
     if not state.training.last_result_title and not state.training.last_result_message:
         return html.Div()
-    tone = "success" if state.training.lesson_status == "passed" else "warning"
     return dbc.Alert(
         [
             html.Strong(state.training.last_result_title or "Academy update"),
             html.Div(state.training.last_result_message),
         ],
-        color=tone,
+        color=result_alert_color(state),
         class_name="academy-result-alert",
     )
 
@@ -393,7 +405,7 @@ def lesson_objective_children(state: SimulationState) -> list:
                     html.Strong(state.training.last_result_title or "Lesson update"),
                     html.Div(state.training.last_result_message),
                 ],
-                color="success" if state.training.lesson_status == "passed" else "warning",
+                color=result_alert_color(state),
                 class_name="academy-result-alert",
             )
         )
