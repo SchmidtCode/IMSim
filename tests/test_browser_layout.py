@@ -158,19 +158,25 @@ def test_first_lesson_opens_after_academy_unlock_refresh(browser_page, dash_app)
 
 
 def _assert_grid_readable(page):
-    from playwright.sync_api import expect
+    """Wait for a visible, fully faded-in inventory grid and measure its rows.
 
-    grid = page.locator("#inventory-table-grid")
-    grid.scroll_into_view_if_needed()
-    expect(grid).to_have_css("opacity", "1")
-    grid.locator(".ag-center-cols-container .ag-row").first.wait_for(state="visible")
-    sizes = grid.evaluate(
-        """grid => ({
-            rowHeight: grid.querySelector('.ag-center-cols-container .ag-row')
-                .getBoundingClientRect().height,
-            headerHeight: grid.querySelector('.ag-header').getBoundingClientRect().height
-        })"""
-    )
+    Opening a lesson or switching theme rebuilds the grid, and dismissing the
+    lesson intro can rebuild it again a moment later. A handle taken before the
+    last rebuild is detached by the time it's scrolled or measured, so the
+    query, scroll and measurement all run in one browser turn.
+    """
+    sizes = page.wait_for_function(
+        """() => {
+            const grid = document.querySelector('#inventory-table-grid');
+            const row = grid && grid.querySelector('.ag-center-cols-container .ag-row');
+            const header = grid && grid.querySelector('.ag-header');
+            if (!row || !header || getComputedStyle(grid).opacity !== '1') return false;
+            grid.scrollIntoView({block: 'nearest'});
+            const rowHeight = row.getBoundingClientRect().height;
+            if (rowHeight === 0) return false;
+            return {value: {rowHeight, headerHeight: header.getBoundingClientRect().height}};
+        }"""
+    ).json_value()["value"]
     assert sizes["rowHeight"] >= 28, sizes
     assert sizes["headerHeight"] >= 28, sizes
 
