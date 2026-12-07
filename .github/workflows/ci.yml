@@ -21,10 +21,16 @@ jobs:
             git . --config .gitleaks.toml --redact --verbose --no-banner
 
   test:
+    name: test (${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: ["3.14", "3.15.2"]
+        python-version: ["3.14", "3.15"]
+        # Browser layout and the container don't depend on the Python version, so
+        # the browser suite and container build run once, on the version the image ships.
+        include:
+          - python-version: "3.15"
+            full: true
     env:
       UV_PYTHON: ${{ matrix.python-version }}
     steps:
@@ -40,14 +46,17 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
       - name: Install browser for UI regression tests
+        if: matrix.full
         run: uv run playwright install --with-deps chromium
       - name: Pytest
-        run: uv run pytest --run-browser
+        run: uv run pytest ${{ matrix.full && '--run-browser' || '' }}
       - name: Build package
         run: uv build
       - name: Build container
+        if: matrix.full
         run: docker build -t imsim-ci .
       - name: Smoke test container runtime
+        if: matrix.full
         run: >-
           docker run --rm --entrypoint /app/.venv/bin/python imsim-ci
           -c 'from imsim.wsgi import server; assert server.test_client().get("/health").status_code == 200'
