@@ -39,6 +39,15 @@ from ..ui.components import (
 from .common import CallbackRegistrarContext
 
 
+def _is_effective_review_cycle(value, settings: GlobalSettings) -> bool:
+    """True when ``value`` is the review cycle the session already uses."""
+    try:
+        days = int(float(value))
+    except TypeError, ValueError:
+        return False
+    return days == (settings.review_cycle_override_days or settings.review_cycle_days)
+
+
 def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
     app = ctx.app
     max_upload_bytes = int(app.server.config.get("IMSIM_MAX_UPLOAD_BYTES", 5 * 1024 * 1024))
@@ -352,6 +361,11 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
     )
     def handle_review_cycle_override(override_days, client_data, session_revision):
         session_id, state = ctx.require_session(client_data)
+        if _is_effective_review_cycle(override_days, state.global_settings):
+            # sync_parameter_controls writes the session's own value into this input
+            # whenever the session changes (opening a lesson or the simulator). That
+            # isn't a user edit, so it mustn't flash "unlocks in later lessons".
+            raise PreventUpdate
         if not (
             is_action_allowed(state, "review_cycle_override")
             or is_action_allowed(state, "update_parameters")
