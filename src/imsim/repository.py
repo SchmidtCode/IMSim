@@ -63,10 +63,17 @@ class SessionRepository(ABC):
     def pause_all(self) -> None: ...
 
     def reset(self, session_id: str) -> SimulationState:
+        """Replace the session with a fresh default state, creating it if needed.
+
+        The fresh state takes over the stored revision, so the save overwrites it
+        and any state loaded before the reset can no longer be saved.
+        """
         session_id = normalize_session_id(session_id)
-        state = default_state()
-        self.save(session_id, state)
-        return state.clone()
+        with self.session_lock(session_id):
+            state = default_state()
+            state.revision = self.get_or_create(session_id).revision
+            self.save(session_id, state)
+            return state.clone()
 
     def persist_all(self) -> None:
         """Flush buffered state. Both built-in repositories write through on save."""
