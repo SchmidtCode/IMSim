@@ -171,7 +171,9 @@ def _assert_grid_readable(page):
             const row = grid && grid.querySelector('.ag-center-cols-container .ag-row');
             const header = grid && grid.querySelector('.ag-header');
             if (!row || !header || getComputedStyle(grid).opacity !== '1') return false;
-            grid.scrollIntoView({block: 'nearest'});
+            // Bootstrap turns on smooth scrolling; scroll instantly so later
+            // measurements don't land mid-animation.
+            grid.scrollIntoView({block: 'nearest', behavior: 'instant'});
             const rowHeight = row.getBoundingClientRect().height;
             if (rowHeight === 0) return false;
             return {value: {rowHeight, headerHeight: header.getBoundingClientRect().height}};
