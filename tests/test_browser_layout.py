@@ -410,12 +410,24 @@ def test_lesson_two_cards_have_space_when_stacked(browser_page, width):
     assert errors == []
 
 
-@pytest.mark.parametrize("width", [390, 570, 590, 820, 1100, 1199])
-def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_page, width):
+def _set_width(page, width: int, height: int) -> None:
+    """Resize the viewport and wait two frames so the new layout is in place."""
+    page.set_viewport_size({"width": width, "height": height})
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+
+
+# Lesson layout is pure CSS (no script reads the window size), so each lesson is
+# opened once and checked at every width by resizing in place. Reopening all 19
+# lessons for each width took about eight minutes of the browser suite.
+LESSON_LAYOUT_WIDTHS = [390, 570, 590, 820, 1100, 1199]
+LESSON_INTRO_WIDTHS = [320, 390, 575, 576, 820, 1440]
+
+
+def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_page):
     from playwright.sync_api import expect
 
     page, url, errors = browser_page
-    page.set_viewport_size({"width": width, "height": 900})
+    page.set_viewport_size({"width": LESSON_LAYOUT_WIDTHS[0], "height": 900})
     page.goto(url, wait_until="networkidle")
     _unlock_academy(page)
     for level in range(1, 20):
@@ -424,33 +436,36 @@ def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_p
         expect(page.locator("#dashboard-shell")).to_have_class(
             re.compile(rf"\blesson-level-{level}\b")
         )
-        cards = _measure_all(
-            page,
-            ".dashboard-panel > .card",
-            """elements => Object.fromEntries(elements
-                .filter(e => e.getBoundingClientRect().height > 0)
-                .map(e => { const r = e.getBoundingClientRect();
-                    return [e.parentElement.id,
-                        {x: r.x, y: r.y, width: r.width, bottom: r.bottom}]; }))""",
-        )
-        context = (level, width, cards)
-        main_width = page.locator(".dashboard-main-column").bounding_box()["width"]
-        for name in ["inventory-panel", "service-panel"]:
-            if name in cards:
-                assert abs(cards[name]["width"] - main_width) <= 2, context
-        if "inventory-panel" in cards:
-            assert cards["service-panel"]["y"] - cards["inventory-panel"]["bottom"] >= 8, context
-        if "costs-panel" in cards and "sales-panel" in cards:
-            costs, sales = cards["costs-panel"], cards["sales-panel"]
-            if width >= 768:
-                assert abs(costs["y"] - sales["y"]) <= 1, context
-                assert sales["x"] - costs["x"] - costs["width"] >= 8, context
-            else:
-                assert sales["y"] - costs["bottom"] >= 8, context
-        ordered = sorted(cards.values(), key=lambda card: (card["y"], card["x"]))
-        for above, below in zip(ordered, ordered[1:], strict=False):
-            if abs(above["y"] - below["y"]) > 1:
-                assert below["y"] - above["bottom"] >= 8, context
+        for width in LESSON_LAYOUT_WIDTHS:
+            _set_width(page, width, 900)
+            cards = _measure_all(
+                page,
+                ".dashboard-panel > .card",
+                """elements => Object.fromEntries(elements
+                    .filter(e => e.getBoundingClientRect().height > 0)
+                    .map(e => { const r = e.getBoundingClientRect();
+                        return [e.parentElement.id,
+                            {x: r.x, y: r.y, width: r.width, bottom: r.bottom}]; }))""",
+            )
+            context = (level, width, cards)
+            main_width = page.locator(".dashboard-main-column").bounding_box()["width"]
+            for name in ["inventory-panel", "service-panel"]:
+                if name in cards:
+                    assert abs(cards[name]["width"] - main_width) <= 2, context
+            if "inventory-panel" in cards:
+                gap = cards["service-panel"]["y"] - cards["inventory-panel"]["bottom"]
+                assert gap >= 8, context
+            if "costs-panel" in cards and "sales-panel" in cards:
+                costs, sales = cards["costs-panel"], cards["sales-panel"]
+                if width >= 768:
+                    assert abs(costs["y"] - sales["y"]) <= 1, context
+                    assert sales["x"] - costs["x"] - costs["width"] >= 8, context
+                else:
+                    assert sales["y"] - costs["bottom"] >= 8, context
+            ordered = sorted(cards.values(), key=lambda card: (card["y"], card["x"]))
+            for above, below in zip(ordered, ordered[1:], strict=False):
+                if abs(above["y"] - below["y"]) > 1:
+                    assert below["y"] - above["bottom"] >= 8, context
         page.locator("#return-to-menu-button").click()
         expect(page.locator("#academy-menu-shell")).to_be_visible()
     assert errors == []
@@ -549,33 +564,34 @@ def test_academy_cards_and_actions_fit_their_containers(browser_page, width):
     assert errors == []
 
 
-@pytest.mark.parametrize("width", [320, 390, 575, 576, 820, 1440])
-def test_lesson_intro_formulas_fit_the_tutorial_card(browser_page, width):
+def test_lesson_intro_formulas_fit_the_tutorial_card(browser_page):
     from playwright.sync_api import expect
 
     page, url, errors = browser_page
-    page.set_viewport_size({"width": width, "height": 844})
+    page.set_viewport_size({"width": LESSON_INTRO_WIDTHS[0], "height": 844})
     page.goto(url, wait_until="networkidle")
     _unlock_academy(page)
     for level in range(1, 20):
         page.locator(f"#academy-level-{level}-button").click()
         modal = page.locator("#lesson-intro-modal")
-        expect(modal, f"Lesson {level} at {width}px").to_be_visible()
+        expect(modal, f"Lesson {level}").to_be_visible()
         formulas = modal.locator(".lesson-formula-chip")
         expect(formulas.first).to_be_visible()
-        overflowing = _measure_all(
-            page,
-            "#lesson-intro-modal .lesson-formula-chip",
-            """elements => elements.filter(e => {
-                const bounds = e.getBoundingClientRect();
-                const parent = e.parentElement.getBoundingClientRect();
-                const style = getComputedStyle(e.parentElement);
-                return bounds.right > parent.right - parseFloat(style.paddingRight) + 1
-                    || bounds.left < parent.left + parseFloat(style.paddingLeft) - 1
-                    || e.scrollWidth > e.clientWidth + 1;
-            }).map(e => ({text: e.textContent, width: e.getBoundingClientRect().width}))""",
-        )
-        assert overflowing == [], (level, width, overflowing)
+        for width in LESSON_INTRO_WIDTHS:
+            _set_width(page, width, 844)
+            overflowing = _measure_all(
+                page,
+                "#lesson-intro-modal .lesson-formula-chip",
+                """elements => elements.filter(e => {
+                    const bounds = e.getBoundingClientRect();
+                    const parent = e.parentElement.getBoundingClientRect();
+                    const style = getComputedStyle(e.parentElement);
+                    return bounds.right > parent.right - parseFloat(style.paddingRight) + 1
+                        || bounds.left < parent.left + parseFloat(style.paddingLeft) - 1
+                        || e.scrollWidth > e.clientWidth + 1;
+                }).map(e => ({text: e.textContent, width: e.getBoundingClientRect().width}))""",
+            )
+            assert overflowing == [], (level, width, overflowing)
         page.locator("#lesson-intro-dismiss-button").click()
         expect(modal).not_to_be_visible()
         page.locator("#return-to-menu-button").click()
