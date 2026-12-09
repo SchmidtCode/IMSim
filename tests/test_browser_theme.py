@@ -88,3 +88,39 @@ def test_theme_saved_before_preferences_existed(themed_browser, saved, system, e
 
     expect(page.locator("#app-theme")).to_have_class(expected)
     assert errors == []
+
+
+def test_dark_alerts_keep_their_tone(themed_browser):
+    """Issue #93: dark mode painted every alert the same color.
+
+    Unlocking the Academy shows a success alert on the menu. In dark mode it must
+    use the success tone, not the neutral card surface that every alert shared.
+    """
+    from playwright.sync_api import expect
+
+    open_page, url, errors = themed_browser
+    page = open_page("dark")
+    page.goto(url, wait_until="networkidle")
+    expect(page.locator("#app-theme")).to_have_class(DARK)
+    page.locator("#academy-cheat-code-button").click()
+    alert = page.locator("#academy-result-banner .alert")
+    expect(alert).to_have_class(re.compile(r"\balert-success\b"))
+    colors = page.evaluate(
+        """() => {
+            const alert = document.querySelector('#academy-result-banner .alert');
+            const root = getComputedStyle(document.querySelector('#app-theme'));
+            const probe = document.createElement('div');
+            probe.style.color = root.getPropertyValue('--imsim-alert-success-bg');
+            document.body.append(probe);
+            const expected = getComputedStyle(probe).color;
+            probe.remove();
+            return {
+                background: getComputedStyle(alert).backgroundColor,
+                expected,
+                neutral: getComputedStyle(document.querySelector('.card')).backgroundColor,
+            };
+        }"""
+    )
+    assert colors["background"] == colors["expected"], colors
+    assert colors["background"] != colors["neutral"], colors
+    assert errors == []

@@ -144,6 +144,19 @@ body {
   --imsim-upload-bg: rgba(15, 118, 110, 0.09);
   --imsim-table-stripe: rgba(15, 118, 110, 0.1);
   --imsim-table-hover: rgba(37, 99, 235, 0.14);
+  /* Alert tones. Success and warning reuse the passed and goal badge colors. */
+  --imsim-alert-success-bg: var(--imsim-passed-bg);
+  --imsim-alert-success-ink: var(--imsim-passed-text);
+  --imsim-alert-success-line: #3a6e60;
+  --imsim-alert-warning-bg: var(--imsim-goal-bg);
+  --imsim-alert-warning-ink: var(--imsim-goal-text);
+  --imsim-alert-warning-line: #6e5a2e;
+  --imsim-alert-danger-bg: #552830;
+  --imsim-alert-danger-ink: #ffd4d4;
+  --imsim-alert-danger-line: #8a4550;
+  --imsim-alert-info-bg: #1b3a57;
+  --imsim-alert-info-ink: #d3e6ff;
+  --imsim-alert-info-line: #2f5b85;
 }
 
 .imsim-shell {
@@ -1424,11 +1437,50 @@ body {
 .theme-dark .form-range,
 .theme-dark.modal-content,
 .theme-dark .modal-content,
-.theme-dark .table,
-.theme-dark .alert {
+.theme-dark .table {
   background-color: var(--imsim-surface-strong);
   border-color: var(--imsim-line);
   color: var(--imsim-ink);
+}
+
+/* Dark alerts keep their tone. These set Bootstrap's alert variables under
+   .theme-dark instead of relying on data-bs-theme, so alerts inside modals,
+   which render outside #app-theme, match the page. Secondary, light and dark
+   alerts stay neutral. */
+.theme-dark .alert {
+  --bs-alert-bg: var(--imsim-surface-strong);
+  --bs-alert-color: var(--imsim-ink);
+  --bs-alert-border-color: var(--imsim-line);
+  --bs-alert-link-color: var(--imsim-ink);
+}
+
+.theme-dark .alert-success {
+  --bs-alert-bg: var(--imsim-alert-success-bg);
+  --bs-alert-color: var(--imsim-alert-success-ink);
+  --bs-alert-border-color: var(--imsim-alert-success-line);
+  --bs-alert-link-color: var(--imsim-alert-success-ink);
+}
+
+.theme-dark .alert-warning {
+  --bs-alert-bg: var(--imsim-alert-warning-bg);
+  --bs-alert-color: var(--imsim-alert-warning-ink);
+  --bs-alert-border-color: var(--imsim-alert-warning-line);
+  --bs-alert-link-color: var(--imsim-alert-warning-ink);
+}
+
+.theme-dark .alert-danger {
+  --bs-alert-bg: var(--imsim-alert-danger-bg);
+  --bs-alert-color: var(--imsim-alert-danger-ink);
+  --bs-alert-border-color: var(--imsim-alert-danger-line);
+  --bs-alert-link-color: var(--imsim-alert-danger-ink);
+}
+
+.theme-dark .alert-info,
+.theme-dark .alert-primary {
+  --bs-alert-bg: var(--imsim-alert-info-bg);
+  --bs-alert-color: var(--imsim-alert-info-ink);
+  --bs-alert-border-color: var(--imsim-alert-info-line);
+  --bs-alert-link-color: var(--imsim-alert-info-ink);
 }
 
 .theme-dark .list-group-item,
