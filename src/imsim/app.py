@@ -16,6 +16,55 @@ from .repository import InvalidSessionIdError, SessionConflictError, create_sess
 from .services.maintenance import MaintenanceController
 from .ui.layout import build_layout
 
+GOOGLE_FONTS_URL = (
+    "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700"
+    "&family=Space+Grotesk:wght@500;700&display=swap"
+)
+
+META_DESCRIPTION = (
+    "IMSim is an inventory management training simulator. Practice replenishment "
+    "decisions through guided lessons, then run your own items in a free-play simulator."
+)
+
+# Dash's default page with a language, and early connections to the stylesheet
+# hosts so Bootstrap and the fonts don't wait on DNS and TLS after the HTML arrives.
+INDEX_STRING = """<!DOCTYPE html>
+<html lang="en">
+    <head>
+        {%metas%}
+        <title>{%title%}</title>
+        {%favicon%}
+        <link rel="preconnect" href="https://cdn.jsdelivr.net">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        {%css%}
+    </head>
+    <body>
+        {%app_entry%}
+        <footer>
+            {%config%}
+            {%scripts%}
+            {%renderer%}
+        </footer>
+    </body>
+</html>"""
+
+# Cache lifetimes for static responses that arrive without one. Dash already gives its
+# fingerprinted bundles a year. Files under /assets/ carry a ?m=<mtime> query that changes
+# whenever the file does, so they can be cached for a year too. Dash's lazily loaded
+# chunks (Plotly, the async dcc bundles) have fixed URLs that only change content on a
+# dependency upgrade, so they get a day and then revalidate with their ETag.
+ASSET_CACHE_CONTROL = "public, max-age=31536000, immutable"
+COMPONENT_SUITE_CACHE_CONTROL = "public, max-age=86400"
+
+
+def _static_cache_control(path: str, has_version_query: bool) -> str | None:
+    if "/_dash-component-suites/" in path:
+        return COMPONENT_SUITE_CACHE_CONTROL
+    if "/assets/" in path and has_version_query:
+        return ASSET_CACHE_CONTROL
+    return None
+
 
 def create_app(config: IMSimConfig | None = None) -> dash.Dash:
     config = config or IMSimConfig.from_env()
@@ -29,13 +78,15 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
     app = dash.Dash(
         __name__,
         server=server,
-        external_stylesheets=[dbc.themes.BOOTSTRAP],
+        external_stylesheets=[dbc.themes.BOOTSTRAP, GOOGLE_FONTS_URL],
         meta_tags=[
             {
                 "name": "viewport",
                 "content": "width=device-width, initial-scale=1, viewport-fit=cover",
-            }
+            },
+            {"name": "description", "content": META_DESCRIPTION},
         ],
+        index_string=INDEX_STRING,
         assets_folder=str(config.assets_dir),
         suppress_callback_exceptions=False,
         update_title="",
@@ -70,6 +121,15 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
             "Content-Security-Policy",
             "base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'",
         )
+        # Flask marks static files "no-cache"; Dash sends fingerprinted bundles with
+        # their own max-age, which is kept.
+        if (
+            response.status_code in (200, 304)
+            and response.headers.get("Cache-Control", "no-cache") == "no-cache"
+        ):
+            cache_control = _static_cache_control(request.path, "m" in request.args)
+            if cache_control:
+                response.headers["Cache-Control"] = cache_control
         return response
 
     def _authorized(req) -> bool:

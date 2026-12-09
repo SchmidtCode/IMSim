@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap");
-
 /* Tokens and theme */
 :root {
   --imsim-track: #c3d0db;
@@ -49,6 +47,7 @@
   --imsim-size-lesson-grid-max: 42rem;
   --imsim-size-lesson-grid-body-compact: 7rem;
   --imsim-space-panel-gap: 0.75rem;
+  --imsim-space-hero-actions: 0.5rem;
   --imsim-space-stat-row: 0.3rem;
   --imsim-space-stat-group: 0.55rem;
   --imsim-space-card-gap: 0.85rem;
@@ -5167,5 +5166,150 @@ body {
 
   .lesson-intro-grid .lesson-detail-card .card-body {
     padding: 0.75rem;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Mobile and accessibility rules ported from the design-review-fixes branch.
+   Every rule here sits behind a phone, tablet, pointer or motion query, so the
+   desktop layout is unchanged.
+   --------------------------------------------------------------------------- */
+
+/* Stacked simulator (below 1200px): lead with the run controls and the chart,
+   then the KPIs, then the working panels. Phone landscape keeps its own layout. */
+@media (max-width: 1199.98px) and (orientation: portrait),
+  (max-width: 1199.98px) and (min-height: 541px) {
+  #dashboard-shell.simulator-dashboard
+    :is(.dashboard-main-layout, .dashboard-rail-column, .dashboard-main-column) {
+    display: contents;
+  }
+
+  #dashboard-shell.simulator-dashboard .experience-banner-card {
+    order: 1;
+  }
+
+  #dashboard-shell.simulator-dashboard #session-panel {
+    order: 2;
+  }
+
+  #dashboard-shell.simulator-dashboard #graph-panel {
+    order: 3;
+  }
+
+  #dashboard-shell.simulator-dashboard .dashboard-kpi-strip {
+    order: 4;
+  }
+
+  #dashboard-shell.simulator-dashboard #actions-panel {
+    order: 5;
+  }
+
+  #dashboard-shell.simulator-dashboard #policy-panel {
+    order: 6;
+  }
+
+  #dashboard-shell.simulator-dashboard .dashboard-insights-row {
+    order: 7;
+  }
+
+  #dashboard-shell.simulator-dashboard .dashboard-detail-row {
+    order: 8;
+  }
+
+  #dashboard-shell.simulator-dashboard .next-lesson {
+    order: 9;
+  }
+
+  /* The session card's top margin assumed it followed the other rail panels. */
+  #dashboard-shell.simulator-dashboard #session-panel .session-card {
+    margin-top: 0 !important;
+  }
+}
+
+/* Flattened simulator rows: their columns' gutters line up with the panels around them. */
+@media (min-width: 576px) and (max-width: 1199.98px) and (orientation: portrait),
+  (min-width: 576px) and (max-width: 1199.98px) and (min-height: 541px) {
+  #dashboard-shell.simulator-dashboard :is(.dashboard-insights-row, .dashboard-detail-row) {
+    margin-inline: calc(var(--bs-gutter-x) * -0.5) !important;
+  }
+}
+
+@media (max-width: 575.98px) {
+  /* Phone hero: the main action and the way back share the first row;
+     restart and the two utilities share the second. Buttons in a row match heights. */
+  .dashboard-shell .hero-actions.hero-actions-compact {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--imsim-space-hero-actions);
+  }
+
+  .dashboard-shell .hero-actions.hero-actions-compact .imsim-button {
+    height: 100%;
+    padding-inline: var(--imsim-space-hero-actions);
+  }
+
+  .dashboard-shell .hero-actions-compact > #start-button {
+    grid-column: 1 / span 3;
+    grid-row: 1;
+  }
+
+  .dashboard-shell .hero-actions-compact > :is(#lesson-return-wrap, #simulator-shell) {
+    grid-column: 4 / span 3;
+    grid-row: 1;
+  }
+
+  .dashboard-shell .hero-actions-compact > #reset-button {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+  }
+
+  .dashboard-shell .hero-actions-compact > .workspace-tools {
+    display: contents;
+  }
+
+  .dashboard-shell .hero-actions-compact > .workspace-tools > .imsim-button {
+    grid-column: span 2;
+    grid-row: 2;
+  }
+
+  /* Phone grids: the page controls alone, so the pager stays on one line. */
+  .imsim-ag-grid .ag-paging-row-summary-panel {
+    display: none;
+  }
+
+  /* Switches keep their full track; the phone max-width rule must not squeeze them. */
+  .toggle-field .imsim-toggle-input {
+    max-width: none;
+  }
+}
+
+/* Touch targets: on touch screens Plotly's toolbar and the grid pager reach 32px. */
+@media (pointer: coarse) {
+  .js-plotly-plot .modebar-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+
+  .imsim-ag-grid .ag-paging-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

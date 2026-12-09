@@ -314,6 +314,29 @@ def test_dash_layout_and_admin_status(client):
     assert status.status_code == 403
 
 
+def test_index_page_has_language_description_and_main_landmark(client):
+    index = client.get("/").get_data(as_text=True)
+    assert '<html lang="en">' in index
+    assert '<meta name="description"' in index
+    assert 'rel="preconnect" href="https://fonts.gstatic.com" crossorigin' in index
+    assert "fonts.googleapis.com/css2?family=IBM+Plex+Sans" in index
+    layout = client.get("/_dash-layout").get_data(as_text=True)
+    assert '"tag":"main"' in layout
+    # The academy progress ships with the page so the lesson cards don't shift.
+    assert "academy-progress-ring" in layout
+
+
+def test_static_files_get_long_cache_lifetimes(client):
+    versioned = client.get("/assets/imsim.css?m=1")
+    assert versioned.headers["Cache-Control"] == "public, max-age=31536000, immutable"
+    unversioned = client.get("/assets/imsim.css")
+    assert unversioned.headers["Cache-Control"] == "no-cache"
+    plotly = client.get("/_dash-component-suites/plotly/package_data/plotly.min.js")
+    assert plotly.status_code == 200
+    assert plotly.headers["Cache-Control"] == "public, max-age=86400"
+    assert client.get("/_dash-layout").headers.get("Cache-Control") != "public, max-age=86400"
+
+
 def test_pause_session_endpoint_stops_active_session(dash_app, client):
     repository = dash_app.server.extensions["imsim_repository"]
     state = build_level_state("level-1")
