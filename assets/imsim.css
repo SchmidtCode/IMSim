@@ -157,6 +157,8 @@ body {
   --imsim-alert-info-bg: #1b3a57;
   --imsim-alert-info-ink: #d3e6ff;
   --imsim-alert-info-line: #2f5b85;
+  /* Inactive slider track: visible against the dark panels (issue #105). */
+  --imsim-slider-rail: #303c63;
 }
 
 .imsim-shell {
@@ -1668,6 +1670,12 @@ body {
 
 .theme-dark .rc-slider-rail {
   background-color: rgba(214, 228, 255, 0.18);
+}
+
+/* Dash 4 sliders render .dash-slider-track (the .rc-slider rules above no longer
+   match). Its default rail is nearly invisible on the dark panels. */
+.theme-dark .dash-slider-track {
+  background-color: var(--imsim-slider-rail);
 }
 
 .theme-dark .rc-slider-track {
@@ -4163,6 +4171,14 @@ body {
 
 .reference-tabs .nav-link.active {
   font-weight: 700;
+}
+
+/* Dark mode: the active tab uses the theme's off-white ink instead of Bootstrap's
+   pure white, with the panel surface as its text color (issue #105). */
+.theme-dark .reference-tabs .nav-link.active {
+  background-color: var(--imsim-ink);
+  border-color: var(--imsim-line) var(--imsim-line) var(--imsim-ink);
+  color: var(--imsim-surface);
 }
 
 .reference-panel {

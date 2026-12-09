@@ -314,6 +314,29 @@ def test_dash_layout_and_admin_status(client):
     assert status.status_code == 403
 
 
+def test_custom_order_button_matches_the_other_secondary_actions(client):
+    # Issue #105: lessons 10 and 18 showed Custom Order in the pale "light" style.
+    layout = client.get("/_dash-layout").get_json()
+
+    def find(node, component_id):
+        if isinstance(node, dict):
+            props = node.get("props", {})
+            if props.get("id") == component_id:
+                return props
+            return find(props.get("children"), component_id)
+        if isinstance(node, list):
+            for child in node:
+                found = find(child, component_id)
+                if found:
+                    return found
+        return None
+
+    custom = find(layout, "place-custom-order-button")
+    overview = find(layout, "po-overview-button")
+    assert "button-secondary" in custom["className"]
+    assert custom["className"] == overview["className"]
+
+
 def test_pause_session_endpoint_stops_active_session(dash_app, client):
     repository = dash_app.server.extensions["imsim_repository"]
     state = build_level_state("level-1")
