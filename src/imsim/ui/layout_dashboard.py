@@ -186,7 +186,7 @@ def _command_rail_panel() -> html.Div:
                     _wrapped_action(
                         "Custom Order",
                         "place-custom-order-button",
-                        "light",
+                        "secondary",
                         "custom-order-wrap",
                     ),
                     _wrapped_action(
