@@ -8,6 +8,12 @@ from dataclasses import dataclass
 
 from ..repository import SessionRepository
 
+# How often each browser asks whether maintenance is scheduled. Idle polling is slow so
+# pages reach network idle and the server isn't asked every second per visitor; once a
+# shutdown is scheduled the banner counts down each second.
+MAINTENANCE_POLL_IDLE_MS = 15_000
+MAINTENANCE_POLL_ACTIVE_MS = 1_000
+
 
 @dataclass(slots=True)
 class MaintenanceState:

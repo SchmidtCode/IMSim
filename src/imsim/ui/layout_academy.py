@@ -7,6 +7,7 @@ from ..models import SimulationState
 from ..services.training import academy_levels
 from .academy_components import (
     academy_level_card_children,
+    academy_progress_children,
     reference_modal_children,
     simulator_unlock_children,
 )
@@ -115,8 +116,12 @@ def academy_menu_shell(initial_state: SimulationState) -> html.Div:
                     dbc.Row(
                         [
                             dbc.Col(
+                                # Rendered up front so the cards below don't jump when
+                                # the session's progress arrives.
                                 html.Div(
-                                    id="academy-progress-summary", className="academy-progress"
+                                    academy_progress_children(initial_state),
+                                    id="academy-progress-summary",
+                                    className="academy-progress",
                                 ),
                                 md=6,
                                 lg=8,
