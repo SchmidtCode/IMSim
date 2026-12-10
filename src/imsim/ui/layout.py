@@ -5,6 +5,7 @@ from dash import dcc, html
 
 from ..config import IMSimConfig
 from ..models import default_state
+from ..services.maintenance import MAINTENANCE_POLL_IDLE_MS
 from .components import github_footer_card
 from .layout_academy import (
     academy_menu_shell,
@@ -47,7 +48,7 @@ def _stores_and_intervals(config: IMSimConfig) -> list:
         dcc.Store(id="inventory-rows-store"),
         dcc.Interval(
             id="shutdown-poll",
-            interval=1000,
+            interval=MAINTENANCE_POLL_IDLE_MS,
             n_intervals=0,
             disabled=not (config.admin_token or config.allow_dev_shutdown),
         ),
@@ -79,6 +80,8 @@ def build_layout(config: IMSimConfig):
                 ),
             ],
             fluid=True,
+            # The page's one main landmark, for screen reader navigation.
+            tag="main",
             className="imsim-shell py-4",
         ),
         id="app-theme",

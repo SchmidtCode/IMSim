@@ -8,6 +8,7 @@ import dash_bootstrap_components as dbc
 from dash import Input, Output, State, html
 from dash.exceptions import PreventUpdate
 
+from ..services.maintenance import MAINTENANCE_POLL_ACTIVE_MS, MAINTENANCE_POLL_IDLE_MS
 from .common import CallbackRegistrarContext
 
 
@@ -144,12 +145,16 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("start-button", "children", allow_duplicate=True),
             Output("start-button", "className", allow_duplicate=True),
             Output("start-button", "disabled", allow_duplicate=True),
+            Output("shutdown-poll", "interval"),
         ],
         Input("shutdown-poll", "n_intervals"),
+        State("shutdown-poll", "interval"),
         prevent_initial_call=True,
     )
-    def maintenance_heartbeat(_n):
+    def maintenance_heartbeat(_n, current_interval):
         state = ctx.maintenance.heartbeat()
+        interval = MAINTENANCE_POLL_ACTIVE_MS if state.active else MAINTENANCE_POLL_IDLE_MS
+        interval_update = dash.no_update if interval == current_interval else interval
         if not state.active:
             return (
                 html.Div(),
@@ -158,6 +163,7 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
                 dash.no_update,
                 dash.no_update,
                 dash.no_update,
+                interval_update,
             )
         remaining = max(0.0, state.at - time.time())
         mins = int(remaining // 60)
@@ -187,6 +193,7 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
                 "Disabled for Maintenance",
                 ctx.button_class("secondary", "button-pill"),
                 True,
+                interval_update,
             )
         return (
             banner,
@@ -195,4 +202,5 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
             dash.no_update,
             dash.no_update,
             dash.no_update,
+            interval_update,
         )
