@@ -6,11 +6,13 @@ For the fastest non-container workflow:
 
 ```bash
 cp deploy/source/.env.example .env
-uv python install 3.15.2
+uv python install 3.15.3
 uv sync --group dev
 uv run pre-commit install
 uv run imsim
 ```
+
+If uv cannot find Python 3.15.3, update uv and retry the install command.
 
 If you want development changes to run inside the full Compose stack instead, use:
 

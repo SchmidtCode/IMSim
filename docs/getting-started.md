@@ -94,10 +94,12 @@ Prerequisites:
 
 ```bash
 cp deploy/source/.env.example .env
-uv python install 3.15.2
+uv python install 3.15.3
 uv sync --group dev
 uv run imsim
 ```
+
+If uv cannot find Python 3.15.3, update uv and retry the install command.
 
 Alternative entrypoints:
 
