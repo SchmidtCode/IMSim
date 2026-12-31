@@ -203,12 +203,12 @@ def _command_rail_panel() -> html.Div:
     )
 
 
-def _day_basis_controls() -> html.Div:
+def _days_per_month_controls() -> html.Div:
     return html.Div(
         [
             number_field(
                 "Days per month",
-                "day-basis-input",
+                "days-per-month-input",
                 value=28,
                 min_value=1,
                 step=1,
@@ -219,7 +219,7 @@ def _day_basis_controls() -> html.Div:
                 className="helper-copy mb-2",
             ),
         ],
-        id="day-basis-shell",
+        id="days-per-month-shell",
     )
 
 
@@ -266,7 +266,7 @@ def _policy_panel() -> html.Div:
                 [
                     html.Summary("Global Parameters"),
                     *_controls(_POLICY_CONTROLS),
-                    _day_basis_controls(),
+                    _days_per_month_controls(),
                     _auto_po_controls(),
                     html.Div(id="update-params-conf", className="mt-3"),
                     action_button(

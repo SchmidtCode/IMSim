@@ -739,7 +739,9 @@ def test_academy_shortcut_and_simulator_review_states(browser_page, width):
     with page.expect_download() as downloaded:
         page.get_by_role("link", name="Download sample CSV").click()
     assert downloaded.value.suggested_filename == "sample-items.csv"
-    assert downloaded.value.path().read_text().startswith("Usage Rate,Lead Time,Item Cost")
+    assert (
+        downloaded.value.path().read_text().startswith("Monthly Usage,Lead Time (Days),Item Cost")
+    )
     page.locator("#add-item-modal .btn-close").click()
     page.locator("#po-overview-button").click()
     cancel = page.locator("#po-cancel-button")

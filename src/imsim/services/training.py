@@ -9,7 +9,7 @@ from .planning import create_inventory_item, effective_review_cycle
 
 @dataclass(frozen=True, slots=True)
 class ScenarioItem:
-    usage_rate: float
+    monthly_usage: float
     lead_time: float
     item_cost: float
     initial_pna: float
@@ -71,7 +71,7 @@ FULL_SIMULATOR_PANELS = frozenset(
 
 FULL_SIMULATOR_COLUMNS = (
     "item",
-    "usage_rate",
+    "monthly_usage",
     "lead_time",
     "op",
     "lp",
@@ -110,7 +110,7 @@ def _settings(
 
 
 def _item(
-    usage_rate: float,
+    monthly_usage: float,
     lead_time: float,
     item_cost: float,
     initial_pna: float,
@@ -120,7 +120,7 @@ def _item(
     hits_per_month: float = 12,
 ) -> ScenarioItem:
     return ScenarioItem(
-        usage_rate=usage_rate,
+        monthly_usage=monthly_usage,
         lead_time=lead_time,
         item_cost=item_cost,
         initial_pna=initial_pna,
@@ -257,7 +257,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             _item(14, 10, 80, 8, hits_per_month=1),
         ),
         visible_panels=frozenset({"service", "inventory", "session"}),
-        visible_columns=("item", "usage_rate", "hits_per_month", "on_hand", "daily_usage"),
+        visible_columns=("item", "monthly_usage", "hits_per_month", "on_hand", "daily_usage"),
         allowed_actions=frozenset(),
         win_conditions={"fill_rate_min": 1.0},
         global_settings=_settings(),
@@ -288,7 +288,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             _item(84, 10, 28, 28, hits_per_month=24),
         ),
         visible_panels=frozenset({"service", "inventory", "session"}),
-        visible_columns=("item", "usage_rate", "daily_usage", "on_hand", "backorder"),
+        visible_columns=("item", "monthly_usage", "daily_usage", "on_hand", "backorder"),
         allowed_actions=frozenset(),
         win_conditions={"no_final_stockout": True},
         global_settings=_settings(),
@@ -388,7 +388,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "item",
             "on_hand",
             "on_order",
-            "usage_rate",
+            "monthly_usage",
             "lead_time",
             "op",
             "days_to_op",
@@ -422,7 +422,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             _item(56, 15, 28, 42, safety_allowance_pct=50, hits_per_month=20),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session"}),
-        visible_columns=("item", "usage_rate", "lead_time", "safety_allowance", "op", "on_hand"),
+        visible_columns=("item", "monthly_usage", "lead_time", "safety_allowance", "op", "on_hand"),
         allowed_actions=frozenset(),
         win_conditions={"fill_rate_min": 1.0},
         global_settings=_settings(),
@@ -459,7 +459,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "on_hand",
             "on_order",
             "backorder",
-            "usage_rate",
+            "monthly_usage",
             "lead_time",
             "safety_allowance",
             "pna",
@@ -496,7 +496,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             _item(5.6, 30, 45, 12, safety_allowance_pct=50, hits_per_month=0.5),
         ),
         visible_panels=frozenset({"service", "inventory", "session"}),
-        visible_columns=("item", "hits_per_month", "usage_rate", "item_cost", "pna", "op"),
+        visible_columns=("item", "hits_per_month", "monthly_usage", "item_cost", "pna", "op"),
         allowed_actions=frozenset(),
         win_conditions={"no_final_stockout": True},
         global_settings=_settings(),
@@ -531,7 +531,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             _item(50, 28, 22, 56, safety_allowance_pct=15, standard_pack=4, hits_per_month=16),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
-        visible_columns=("item", "usage_rate", "lead_time", "pna", "op", "lp", "soq"),
+        visible_columns=("item", "monthly_usage", "lead_time", "pna", "op", "lp", "soq"),
         allowed_actions=frozenset({"guided_po"}),
         win_conditions={"guided_order_min": 1, "fill_rate_min": 0.92},
         global_settings=_settings(review_cycle_days=14, stockout_penalty=6.0, gross_margin=0.18),
@@ -605,7 +605,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         visible_panels=frozenset(
             {"kpi", "graph", "service", "costs", "sales", "inventory", "session", "actions"}
         ),
-        visible_columns=("item", "item_cost", "usage_rate", "pna", "op", "lp", "soq"),
+        visible_columns=("item", "item_cost", "monthly_usage", "pna", "op", "lp", "soq"),
         allowed_actions=frozenset({"guided_po", "custom_order"}),
         win_conditions={"fill_rate_min": 0.94, "after_overhead_min": -0.05},
         global_settings=_settings(
@@ -643,7 +643,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         visible_panels=frozenset(
             {"kpi", "graph", "service", "costs", "sales", "inventory", "session", "actions"}
         ),
-        visible_columns=("item", "usage_rate", "item_cost", "eoq", "oq", "pna", "op", "lp"),
+        visible_columns=("item", "monthly_usage", "item_cost", "eoq", "oq", "pna", "op", "lp"),
         allowed_actions=frozenset({"guided_po", "custom_order"}),
         win_conditions={"manual_custom_order_min": 1, "fill_rate_min": 0.92},
         global_settings=_settings(
@@ -795,7 +795,16 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             _item(42, 10, 22, 15, safety_allowance_pct=30, standard_pack=4, hits_per_month=18),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
-        visible_columns=("item", "pna", "op", "lp", "usage_rate", "soq", "on_order", "backorder"),
+        visible_columns=(
+            "item",
+            "pna",
+            "op",
+            "lp",
+            "monthly_usage",
+            "soq",
+            "on_order",
+            "backorder",
+        ),
         allowed_actions=frozenset(
             {"guided_po", "custom_order", "po_overview", "review_cycle_override"}
         ),
@@ -1370,7 +1379,7 @@ def _state_for_scenario(
     for item in scenario:
         state.items.append(
             create_inventory_item(
-                usage_rate=item.usage_rate,
+                monthly_usage=item.monthly_usage,
                 lead_time=item.lead_time,
                 item_cost=item.item_cost,
                 pna=item.initial_pna,

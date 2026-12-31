@@ -108,7 +108,7 @@ def _lesson_uses_day_basis(level) -> bool:
 
 def _lesson_day_basis_helper(state: SimulationState) -> html.Div:
     return html.Div(
-        f"Simulator simplified month: {state.global_settings.day_basis:g} days",
+        f"Simulator simplified month: {state.global_settings.days_per_month:g} days",
         className="helper-copy mb-2",
     )
 

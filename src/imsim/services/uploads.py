@@ -16,7 +16,7 @@ from ..ui.grids import GRID_CLASS_NAME
 DEFAULT_MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 CANONICAL_COLS = [
-    "usage_rate",
+    "monthly_usage",
     "lead_time_days",
     "item_cost",
     "initial_pna",
@@ -26,8 +26,12 @@ CANONICAL_COLS = [
 ]
 
 HEADER_ALIASES = {
-    "usage rate": "usage_rate",
-    "usage_rate": "usage_rate",
+    "monthly usage": "monthly_usage",
+    "monthly_usage": "monthly_usage",
+    # Names used by earlier templates.
+    "usage rate": "monthly_usage",
+    "usage rate (per month)": "monthly_usage",
+    "usage_rate": "monthly_usage",
     "lead time": "lead_time_days",
     "lead time (days)": "lead_time_days",
     "lead_time": "lead_time_days",
@@ -101,7 +105,7 @@ def coerce_uploaded(df: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("All required columns must be numeric and non-empty.")
 
     must_be_positive = [
-        "usage_rate",
+        "monthly_usage",
         "lead_time_days",
         "item_cost",
         "safety_allowance_pct",

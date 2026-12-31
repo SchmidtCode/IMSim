@@ -7,13 +7,12 @@ from dash import Input, Output, State, set_props
 from dash import ctx as dash_ctx
 from dash.exceptions import PreventUpdate
 
-from ..models import GlobalSettings
+from ..models import GlobalSettings, UsageRate
 from ..services.asq import apply_asq_month_end
 from ..services.planning import (
-    change_day_basis,
+    calculate_op,
+    change_days_per_month,
     create_inventory_item,
-    lead_time_demand,
-    safety_stock_qty,
     update_global_settings,
     update_settings_related_values,
 )
@@ -63,7 +62,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
 
     @app.callback(
         [
-            Output("usage-rate-input", "value"),
+            Output("monthly-usage-input", "value"),
             Output("lead-time-input", "value"),
             Output("item-cost-input", "value"),
             Output("pna-input", "value"),
@@ -93,14 +92,8 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
                 p=[0.3, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1],
             )
         )
-        day_basis = GlobalSettings().day_basis
-        pna = int(
-            round(
-                lead_time_demand(usage, lead, day_basis)
-                + safety_stock_qty(usage, lead, safety_pct / 100.0, day_basis)
-                + pack
-            )
-        )
+        daily_usage_rate = UsageRate.from_monthly_usage(usage, GlobalSettings().days_per_month)
+        pna = int(round(calculate_op(daily_usage_rate, lead, safety_pct / 100.0) + pack))
         hits = max(1, int(rng.poisson(5)))
         return usage, lead, cost, pna, safety_pct, pack, hits
 
@@ -112,7 +105,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         [Input("add-item-button", "n_clicks"), Input("submit-item-button", "n_clicks")],
         [
             State("add-item-modal", "is_open"),
-            State("usage-rate-input", "value"),
+            State("monthly-usage-input", "value"),
             State("lead-time-input", "value"),
             State("item-cost-input", "value"),
             State("pna-input", "value"),
@@ -128,7 +121,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         _add_clicks,
         _submit_clicks,
         is_open,
-        usage_rate,
+        monthly_usage,
         lead_time,
         item_cost,
         pna,
@@ -150,7 +143,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         if dash_ctx.triggered_id != "submit-item-button":
             raise PreventUpdate
         values = [
-            usage_rate,
+            monthly_usage,
             lead_time,
             item_cost,
             pna,
@@ -163,7 +156,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         if any(
             value <= 0
             for value in [
-                usage_rate,
+                monthly_usage,
                 lead_time,
                 item_cost,
                 safety_allowance,
@@ -184,7 +177,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             )
         state.items.append(
             create_inventory_item(
-                usage_rate=usage_rate,
+                monthly_usage=monthly_usage,
                 lead_time=lead_time,
                 item_cost=item_cost,
                 pna=pna or 0,
@@ -218,7 +211,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             State("asq-max-diff", "value"),
             State("asq-period-days", "value"),
             State("asq-include-transfers", "value"),
-            State("day-basis-input", "value"),
+            State("days-per-month-input", "value"),
             State("user-data-store", "data"),
             State("session-revision", "data"),
         ],
@@ -239,7 +232,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         asq_max_diff,
         asq_period_days,
         asq_include_transfers,
-        day_basis,
+        days_per_month,
         client_data,
         session_revision,
     ):
@@ -255,7 +248,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         asq_min_hits = ctx.coerce_number(asq_min_hits, integer=True)
         asq_max_diff = ctx.coerce_number(asq_max_diff)
         asq_period_days = ctx.coerce_number(asq_period_days, integer=True)
-        day_basis = ctx.coerce_number(day_basis)
+        days_per_month = ctx.coerce_number(days_per_month)
         required = (
             review_cycle,
             replenishment_cost,
@@ -267,7 +260,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             asq_min_hits,
             asq_max_diff,
             asq_period_days,
-            day_basis,
+            days_per_month,
         )
         if any(value is None for value in required):
             return dash.no_update, dbc.Alert("Please fill out all parameters.", color="warning")
@@ -284,7 +277,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             or asq_min_hits < 0
             or asq_max_diff < 0
             or asq_period_days <= 0
-            or day_basis < 1
+            or days_per_month < 1
         ):
             return dash.no_update, dbc.Alert("Invalid parameter values.", color="danger")
         session_id, state = ctx.require_session(client_data)
@@ -313,7 +306,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         state.global_settings.asq.max_amount_diff = float(asq_max_diff)
         state.global_settings.asq.period_days = int(asq_period_days)
         state.global_settings.asq.include_transfers = ctx.toggle_enabled(asq_include_transfers)
-        change_day_basis(state, float(day_basis))
+        change_days_per_month(state, float(days_per_month))
         for item in state.items:
             update_settings_related_values(item, state.global_settings)
         record_parameter_update(state)
@@ -607,7 +600,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         for record in df.to_dict("records"):
             state.items.append(
                 create_inventory_item(
-                    usage_rate=float(record["usage_rate"]),
+                    monthly_usage=float(record["monthly_usage"]),
                     lead_time=float(record["lead_time_days"]),
                     item_cost=float(record["item_cost"]),
                     pna=float(record["initial_pna"]),

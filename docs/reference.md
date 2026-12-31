@@ -38,15 +38,16 @@ Notes:
 
 Uploads accept `.csv` and `.xlsx` files with these seven numeric columns:
 
-1. `Usage Rate`
-2. `Lead Time`
+1. `Monthly Usage`
+2. `Lead Time (Days)`
 3. `Item Cost`
 4. `Initial PNA`
 5. `Safety Allowance (%)`
 6. `Standard Pack`
 7. `Hits Per Month`
 
-Common header aliases are normalized automatically. The import preview rejects missing columns,
+Common header aliases are normalized automatically, so files made from earlier templates still
+import (for example, `Usage Rate` and `Lead Time`). The import preview rejects missing columns,
 duplicate logical columns, non-numeric values, and non-positive inputs other than `Initial PNA`.
 
 ## Maintenance API
