@@ -146,6 +146,48 @@ def test_phone_snapshot_title_stays_below_the_titles_around_it(phone_page, level
     assert _font_size(page, snapshot) == _font_size(page, "#inventory-panel .panel-title")
 
 
+@pytest.mark.parametrize("level", [1, 2, 4, 10])
+def test_narrow_snapshot_tables_list_label_and_value_rows(phone_page, level):
+    page = phone_page(level, 390, 844)
+    page.locator("#lesson-snapshot-disclosure > summary").click()
+
+    sizes = [(360, 740), (390, 844), (430, 932)]
+    if level > 2:  # Phone landscape hides the snapshots of lessons 1 and 2.
+        sizes += [(667, 375), (844, 390)]
+    for width, height in sizes:
+        page.set_viewport_size({"width": width, "height": height})
+        page.wait_for_timeout(100)
+        rows = page.locator("#lesson-snapshot-disclosure table").evaluate_all(
+            """tables => tables.flatMap(table => {
+                const values = [...table.querySelectorAll("td")];
+                return [...table.querySelectorAll("th")].map((label, i) => {
+                    const l = label.getBoundingClientRect(), v = values[i].getBoundingClientRect();
+                    return {label: label.innerText, height: l.height, top: l.top - v.top,
+                            gap: v.left - l.right};
+                });
+            })"""
+        )
+        assert rows
+        for row in rows:
+            assert row["height"] < 34, (width, row)  # One line, so no split words.
+            assert abs(row["top"]) < 1 and row["gap"] >= -0.5, (width, row)
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.wait_for_timeout(100)
+    table = page.locator("#lesson-snapshot-disclosure table").first
+    assert table.evaluate("e => getComputedStyle(e).display") == "table"
+
+
+@pytest.mark.parametrize(("width", "height"), [(1440, 900), (820, 1100), (390, 844), (920, 520)])
+def test_snapshot_title_lines_up_with_its_hint(phone_page, width, height):
+    page = phone_page(4, width, height)
+    title = _box(page, "#lesson-snapshot-disclosure .panel-title")
+    hint = _box(page, "#lesson-snapshot-disclosure .lesson-disclosure-hint")
+
+    assert (title["top"] + title["bottom"]) == pytest.approx(hint["top"] + hint["bottom"], abs=2)
+
+
 def test_landscape_hidden_controls_stay_reachable(phone_page):
     page = phone_page(2, 844, 390)
 

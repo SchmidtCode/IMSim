@@ -1805,6 +1805,7 @@ body {
 
 .dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .panel-title {
   font-size: var(--imsim-snapshot-title-size);
+  margin-bottom: 0;
 }
 
 /* On phones the snapshot is a sub-section, so its title sits below the card titles. */
@@ -3888,6 +3889,58 @@ body {
   #dashboard-shell.lesson-dashboard #service-panel .lesson-service-table th {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  /* A snapshot table too narrow for its headers lists label and value rows instead.
+     Its single row lets the headers fill one grid column and the values the other. */
+  #dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .lesson-snapshot-block {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 30rem) {
+    #dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .lesson-service-table {
+      display: grid;
+      grid-auto-flow: row dense;
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    #dashboard-shell.lesson-dashboard
+      #lesson-snapshot-disclosure
+      .lesson-service-table
+      :is(thead, tbody, tr) {
+      display: contents;
+    }
+
+    #dashboard-shell.lesson-dashboard
+      #lesson-snapshot-disclosure
+      .lesson-service-table
+      :is(th, td) {
+      padding: var(--imsim-space-stat-row) 0;
+      border-bottom: 1px solid var(--imsim-line);
+      font-size: 0.875rem;
+      line-height: 1.4;
+    }
+
+    #dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .lesson-service-table th {
+      grid-column: 1;
+      font-weight: 500;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+
+    #dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .lesson-service-table td {
+      grid-column: 2;
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      text-align: end;
+    }
+
+    #dashboard-shell.lesson-dashboard
+      #lesson-snapshot-disclosure
+      .lesson-service-table
+      :is(th, td):last-child {
+      border-bottom: 0;
+    }
   }
 
   #dashboard-shell.lesson-dashboard #graph-panel {
