@@ -10,6 +10,7 @@ from dash.exceptions import PreventUpdate
 from ..models import GlobalSettings
 from ..services.asq import apply_asq_month_end
 from ..services.planning import (
+    change_day_basis,
     create_inventory_item,
     lead_time_demand,
     safety_stock_qty,
@@ -92,7 +93,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
                 p=[0.3, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1],
             )
         )
-        day_basis = GlobalSettings().lead_time_day_basis
+        day_basis = GlobalSettings().day_basis
         pna = int(
             round(
                 lead_time_demand(usage, lead, day_basis)
@@ -218,10 +219,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             State("asq-period-days", "value"),
             State("asq-include-transfers", "value"),
             State("day-basis-input", "value"),
-            State("daily-usage-day-basis-input", "value"),
-            State("lead-time-day-basis-input", "value"),
-            State("review-cycle-day-basis-input", "value"),
-            State("asq-day-basis-input", "value"),
             State("user-data-store", "data"),
             State("session-revision", "data"),
         ],
@@ -243,10 +240,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         asq_period_days,
         asq_include_transfers,
         day_basis,
-        daily_usage_day_basis,
-        lead_time_day_basis,
-        review_cycle_day_basis,
-        asq_day_basis,
         client_data,
         session_revision,
     ):
@@ -263,16 +256,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         asq_max_diff = ctx.coerce_number(asq_max_diff)
         asq_period_days = ctx.coerce_number(asq_period_days, integer=True)
         day_basis = ctx.coerce_number(day_basis)
-        # Blank overrides stay None, meaning "use the default days per month".
-        day_basis_overrides = tuple(
-            ctx.coerce_number(value)
-            for value in (
-                daily_usage_day_basis,
-                lead_time_day_basis,
-                review_cycle_day_basis,
-                asq_day_basis,
-            )
-        )
         required = (
             review_cycle,
             replenishment_cost,
@@ -302,7 +285,6 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             or asq_max_diff < 0
             or asq_period_days <= 0
             or day_basis < 1
-            or any(value is not None and value < 1 for value in day_basis_overrides)
         ):
             return dash.no_update, dbc.Alert("Invalid parameter values.", color="danger")
         session_id, state = ctx.require_session(client_data)
@@ -331,14 +313,7 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
         state.global_settings.asq.max_amount_diff = float(asq_max_diff)
         state.global_settings.asq.period_days = int(asq_period_days)
         state.global_settings.asq.include_transfers = ctx.toggle_enabled(asq_include_transfers)
-        settings = state.global_settings
-        settings.day_basis = float(day_basis)
-        (
-            settings.daily_usage_day_basis_override,
-            settings.lead_time_day_basis_override,
-            settings.review_cycle_day_basis_override,
-            settings.asq.day_basis_override,
-        ) = (None if value is None else float(value) for value in day_basis_overrides)
+        change_day_basis(state, float(day_basis))
         for item in state.items:
             update_settings_related_values(item, state.global_settings)
         record_parameter_update(state)

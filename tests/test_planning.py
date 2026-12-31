@@ -7,8 +7,11 @@ import pytest
 from imsim.models import GlobalSettings, SimulationState
 from imsim.services.asq import apply_asq_month_end
 from imsim.services.planning import (
+    calculate_eoq,
+    calculate_oq,
     calculate_soq,
     calculate_surplus_line,
+    change_day_basis,
     create_inventory_item,
     critical_point_qty,
     daily_usage_from_monthly,
@@ -35,104 +38,136 @@ def test_pack_rounding():
     assert round_up_to_pack(11, 5) == 15
 
 
-def test_day_basis_defaults_to_30_for_every_area():
-    settings = GlobalSettings()
-
-    assert settings.day_basis == 30.0
-    assert settings.daily_usage_day_basis == 30.0
-    assert settings.lead_time_day_basis == 30.0
-    assert settings.review_cycle_day_basis == 30.0
-    assert settings.asq_day_basis == 30.0
-    assert settings.has_day_basis_overrides is False
-
-
-def test_day_basis_is_validated_when_settings_are_created():
-    assert GlobalSettings(day_basis=None).day_basis == 30.0
-    assert GlobalSettings(day_basis=0).day_basis == 1.0
-    assert GlobalSettings(day_basis=28).day_basis == 28.0
-    assert GlobalSettings(lead_time_day_basis_override="").lead_time_day_basis_override is None
-    assert GlobalSettings(review_cycle_day_basis_override=0).review_cycle_day_basis == 1.0
-
-
-def test_day_basis_overrides_apply_per_area():
-    settings = GlobalSettings(day_basis=30, lead_time_day_basis_override=28)
-    settings.asq.day_basis_override = 28
-
-    assert settings.daily_usage_day_basis == 30.0
-    assert settings.lead_time_day_basis == 28.0
-    assert settings.review_cycle_day_basis == 30.0
-    assert settings.asq_day_basis == 28
-    assert settings.has_day_basis_overrides is True
-
-
-def test_day_basis_overrides_survive_a_save_and_load():
-    settings = GlobalSettings(day_basis=30, daily_usage_day_basis_override=28)
-    settings.asq.day_basis_override = 28
-
-    loaded = GlobalSettings.from_dict(asdict(settings))
-
-    assert loaded.day_basis == 30.0
-    assert loaded.daily_usage_day_basis == 28.0
-    assert loaded.lead_time_day_basis == 30.0
-    assert loaded.asq_day_basis == 28.0
-
-
-def test_day_basis_helpers_use_the_basis_they_are_given():
-    settings = GlobalSettings(day_basis=28, review_cycle_days=14)
-
-    assert daily_usage_from_monthly(56, settings.daily_usage_day_basis) == 2
-    assert lead_time_demand(56, 14, settings.lead_time_day_basis) == 28
-    assert (
-        review_cycle_demand(56, settings.review_cycle_days, settings.review_cycle_day_basis) == 28
-    )
-    assert safety_stock_qty(56, 14, 0.5, settings.lead_time_day_basis) == 14
-    assert critical_point_qty(56, 14, settings.lead_time_day_basis) == 28
-
-
-def test_planning_fields_use_each_area_basis():
-    settings = GlobalSettings(
-        day_basis=30,
-        daily_usage_day_basis_override=28,
-        lead_time_day_basis_override=20,
-        review_cycle_day_basis_override=10,
-    )
-    item = create_inventory_item(
-        usage_rate=56,
-        lead_time=10,
-        item_cost=20,
-        pna=40,
-        safety_allowance=0.0,
+def _csd_item(settings, *, usage=840, lead_time=14, safety=1.0, pna=0):
+    return create_inventory_item(
+        usage_rate=usage,
+        lead_time=lead_time,
+        item_cost=7,
+        pna=pna,
+        safety_allowance=safety,
         standard_pack=1,
         global_settings=settings,
         hits_per_month=10,
     )
 
-    assert item.daily_usage_rate == 2.0  # 56 / 28
-    assert item.op == 28.0  # 56 * 10 / 20
-    assert item.cp == 28.0
-    assert item.lp == pytest.approx(28.0 + 56 * 14 / 10)
+
+# Order controls read from a CSD test environment (#101). CSD shows whole units.
+@pytest.mark.parametrize(
+    ("lead_time", "review_cycle", "safety", "op", "lp", "cp"),
+    [
+        (14, 14, 1.00, 840, 1260, 420),
+        (17, 10, 1.00, 1020, 1322, 510),  # 10 / 28 is used as 0.36
+        (17, 42, 1.00, 1020, 2280, 510),
+        (14, 14, 0.30, 546, 966, 420),
+        (14, 14, 0.38, 580, 1000, 420),
+    ],
+)
+def test_order_controls_match_csd(lead_time, review_cycle, safety, op, lp, cp):
+    settings = GlobalSettings(review_cycle_days=review_cycle)
+
+    item = _csd_item(settings, lead_time=lead_time, safety=safety)
+
+    assert (round(item.op), round(item.lp), round(item.cp)) == (op, lp, cp)
 
 
-def test_asq_base_op_uses_the_session_asq_day_basis():
-    state = SimulationState()
-    state.global_settings.day_basis = 28
-    item = create_inventory_item(
-        usage_rate=56,
-        lead_time=14,
-        item_cost=100,
-        pna=10,
-        safety_allowance=0.0,
-        standard_pack=1,
-        global_settings=state.global_settings,
-        hits_per_month=10,
+def test_days_of_supply_matches_csd():
+    item = _csd_item(GlobalSettings(), pna=7480)
+
+    assert item.pna_days == pytest.approx(249.33, abs=0.01)
+
+
+def test_eoq_matches_the_published_csd_example():
+    settings = GlobalSettings(replenishment_cost=5, carrying_cost_rate=0.30)
+
+    assert round(calculate_eoq(20, 7, settings)) == 34
+
+
+def test_long_review_cycle_does_not_raise_order_quantity():
+    short = _csd_item(GlobalSettings(review_cycle_days=14))
+    long = _csd_item(GlobalSettings(review_cycle_days=42))
+
+    # 42 days of demand is 1,260 units. CSD leaves the order quantity at EOQ.
+    assert long.eoq < 1260
+    assert long.oq == short.oq == long.eoq
+
+
+def test_order_quantity_is_capped_at_a_year_of_usage():
+    assert calculate_oq(eoq=500, usage_rate=10) == 120
+    assert calculate_oq(eoq=100, usage_rate=10) == 100
+
+
+def test_day_basis_defaults_to_28():
+    settings = GlobalSettings()
+
+    assert settings.day_basis == 28.0
+    assert settings.asq.period_days == 28
+    assert GlobalSettings.from_dict({}).day_basis == 28.0
+    assert GlobalSettings.from_dict({}).asq.period_days == 28
+
+
+def test_day_basis_is_validated_when_settings_are_created():
+    assert GlobalSettings(day_basis=None).day_basis == 28.0
+    assert GlobalSettings(day_basis=0).day_basis == 1.0
+    assert GlobalSettings(day_basis=30).day_basis == 30.0
+
+
+def test_saved_session_keeps_its_day_basis_and_ignores_retired_overrides():
+    saved = asdict(GlobalSettings(day_basis=30))
+    saved["lead_time_day_basis_override"] = 20
+    saved["asq"]["day_basis_override"] = 20
+
+    loaded = GlobalSettings.from_dict(saved)
+
+    assert loaded.day_basis == 30.0
+    assert "lead_time_day_basis_override" not in asdict(loaded)
+
+
+def test_day_basis_helpers_use_the_basis_they_are_given():
+    assert daily_usage_from_monthly(56, 28) == 2
+    assert lead_time_demand(56, 14, 28) == 28
+    assert review_cycle_demand(56, 14, 28) == 28
+    assert safety_stock_qty(56, 14, 0.5, 28) == 14
+    assert critical_point_qty(56, 14, 28) == 28
+
+
+def test_changing_the_day_basis_updates_every_order_control():
+    state = SimulationState(global_settings=GlobalSettings(day_basis=30))
+    item = _csd_item(state.global_settings)
+    state.items.append(item)
+
+    change_day_basis(state, 28)
+    update_settings_related_values(item, state.global_settings)
+
+    expected = _csd_item(GlobalSettings())
+    assert (item.op, item.lp, item.cp, item.op_base_raw) == (
+        expected.op,
+        expected.lp,
+        expected.cp,
+        expected.op_base_raw,
     )
+
+
+def test_keeping_the_day_basis_leaves_an_asq_raised_op_alone():
+    state = SimulationState()
+    item = _csd_item(state.global_settings)
+    item.op = 5000.0
+    state.items.append(item)
+
+    change_day_basis(state, 28)
+
+    assert item.op == 5000.0
+
+
+def test_asq_base_op_uses_the_session_day_basis():
+    state = SimulationState()
+    item = _csd_item(state.global_settings, usage=56, safety=0.0, pna=10)
     state.items.append(item)
     item.asq_hits_period = 4
     item.asq_usage_period = 4.0
 
     apply_asq_month_end(state)
 
-    assert item.op_base_raw == 28.0  # 56 * 14 / 28, not / 30
+    assert item.op_base_raw == 28.0  # 56 * 14 / 28
 
 
 def test_soq_and_pna_are_computed_for_new_item():
@@ -153,7 +188,7 @@ def test_soq_and_pna_are_computed_for_new_item():
     assert item.soq >= item.standard_pack
 
 
-def test_review_cycle_override_recalculates_lp_and_soq_without_changing_default():
+def test_review_cycle_override_recalculates_lp_but_not_order_quantity():
     settings = GlobalSettings(review_cycle_days=7, replenishment_cost=1, carrying_cost_rate=0.18)
     item = create_inventory_item(
         usage_rate=60,
@@ -173,7 +208,7 @@ def test_review_cycle_override_recalculates_lp_and_soq_without_changing_default(
 
     assert settings.review_cycle_days == 7
     assert item.lp > default_lp
-    assert item.oq > default_oq
+    assert item.oq == default_oq
 
 
 def test_project_order_summary_previews_without_changing_the_session():

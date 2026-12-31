@@ -13,7 +13,9 @@ def _bool(value: Any) -> bool:
     return bool(value)
 
 
-DEFAULT_DAY_BASIS = 30.0
+# CSD plans with 28-day months: checked against OP, safety stock, CP, LP, days of
+# supply and ASQ (#101).
+DEFAULT_DAY_BASIS = 28.0
 RESULT_TONES = ("success", "warning", "info")
 
 
@@ -24,26 +26,13 @@ def _day_basis(value: Any) -> float:
     return max(1.0, float(value))
 
 
-def _day_basis_override(value: Any) -> float | None:
-    """An optional days-per-month override. None means "use the default"."""
-    if value in (None, ""):
-        return None
-    return max(1.0, float(value))
-
-
 @dataclass(slots=True)
 class AsqSettings:
     enabled: bool = True
     min_hits: int = 3
     include_transfers: bool = False
     max_amount_diff: float = 2500.0
-    period_days: int = 30
-    # Days per month for ASQ's base OP. None uses GlobalSettings.day_basis.
-    # Read it through GlobalSettings.asq_day_basis.
-    day_basis_override: float | None = None
-
-    def __post_init__(self) -> None:
-        self.day_basis_override = _day_basis_override(self.day_basis_override)
+    period_days: int = 28
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> AsqSettings:
@@ -53,8 +42,7 @@ class AsqSettings:
             min_hits=int(data.get("min_hits", 3)),
             include_transfers=_bool(data.get("include_transfers", False)),
             max_amount_diff=float(data.get("max_amount_diff", 2500.0)),
-            period_days=max(1, int(data.get("period_days", 30))),
-            day_basis_override=data.get("day_basis_override"),
+            period_days=max(1, int(data.get("period_days", 28))),
         )
 
 
@@ -63,13 +51,7 @@ class GlobalSettings:
     review_cycle_days: int = 14
     review_cycle_override_days: int | None = None
     # Days per month used to turn monthly usage into daily amounts.
-    # The right basis varies by calculation: CSD uses 30 for some and 28 for
-    # others. Each area below can override the default; None uses day_basis.
-    # Read the values through the *_day_basis properties, never these fields.
     day_basis: float = DEFAULT_DAY_BASIS
-    daily_usage_day_basis_override: float | None = None
-    lead_time_day_basis_override: float | None = None
-    review_cycle_day_basis_override: float | None = None
     replenishment_cost: float = 8.0  # "R-Cost" in the UI: cost to place one order
     carrying_cost_rate: float = 0.18  # "K-Cost %" in the UI: annual holding cost rate
     stockout_penalty: float = 5.0
@@ -81,48 +63,6 @@ class GlobalSettings:
 
     def __post_init__(self) -> None:
         self.day_basis = _day_basis(self.day_basis)
-        self.daily_usage_day_basis_override = _day_basis_override(
-            self.daily_usage_day_basis_override
-        )
-        self.lead_time_day_basis_override = _day_basis_override(self.lead_time_day_basis_override)
-        self.review_cycle_day_basis_override = _day_basis_override(
-            self.review_cycle_day_basis_override
-        )
-
-    # "Untested against CSD" marks a basis that still needs checking against
-    # the matching CSD calculation before a non-default value is relied on.
-
-    @property
-    def daily_usage_day_basis(self) -> float:
-        """Monthly usage and hits to daily rates. Untested against CSD."""
-        return self.daily_usage_day_basis_override or self.day_basis
-
-    @property
-    def lead_time_day_basis(self) -> float:
-        """Lead-time demand: OP, safety stock and CP. Untested against CSD."""
-        return self.lead_time_day_basis_override or self.day_basis
-
-    @property
-    def review_cycle_day_basis(self) -> float:
-        """Review-cycle demand: LP and OQ. Untested against CSD."""
-        return self.review_cycle_day_basis_override or self.day_basis
-
-    @property
-    def asq_day_basis(self) -> float:
-        """ASQ's base OP. Untested against CSD."""
-        return self.asq.day_basis_override or self.day_basis
-
-    @property
-    def has_day_basis_overrides(self) -> bool:
-        return any(
-            value is not None
-            for value in (
-                self.daily_usage_day_basis_override,
-                self.lead_time_day_basis_override,
-                self.review_cycle_day_basis_override,
-                self.asq.day_basis_override,
-            )
-        )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> GlobalSettings:
@@ -132,9 +72,6 @@ class GlobalSettings:
             review_cycle_days=int(data.get("review_cycle_days", 14)),
             review_cycle_override_days=(None if override in (None, "") else max(1, int(override))),
             day_basis=data.get("day_basis", DEFAULT_DAY_BASIS),
-            daily_usage_day_basis_override=data.get("daily_usage_day_basis_override"),
-            lead_time_day_basis_override=data.get("lead_time_day_basis_override"),
-            review_cycle_day_basis_override=data.get("review_cycle_day_basis_override"),
             replenishment_cost=float(data.get("replenishment_cost", 8.0)),
             carrying_cost_rate=float(data.get("carrying_cost_rate", 0.18)),
             stockout_penalty=float(data.get("stockout_penalty", 5.0)),
