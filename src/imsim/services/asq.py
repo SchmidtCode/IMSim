@@ -22,7 +22,7 @@ def apply_asq_to_item(item: InventoryItem, state: SimulationState, item_index: i
         item.usage_rate,
         item.lead_time,
         item.safety_allowance,
-        state.global_settings.asq_day_basis,
+        state.global_settings.day_basis,
     )
     if hits < asq_settings.min_hits or hits <= 0:
         item.asq_last_value = 0.0
@@ -48,7 +48,7 @@ def apply_asq_to_item(item: InventoryItem, state: SimulationState, item_index: i
     item.op = float(round(asq, 3))
     item.lp = calculate_lp(item.usage_rate, state.global_settings, item.op)
     item.eoq = calculate_eoq(item.usage_rate, item.item_cost, state.global_settings)
-    item.oq = calculate_oq(item.eoq, item.usage_rate, state.global_settings)
+    item.oq = calculate_oq(item.eoq, item.usage_rate)
     update_planning_fields(item, state.global_settings)
     item.asq_last_applied_day = int(state.day)
     return True

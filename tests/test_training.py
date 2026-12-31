@@ -95,7 +95,7 @@ def test_tick_state_uses_deterministic_training_demand():
     state = build_level_state("level-1")
     item = state.items[0]
     opening_on_hand = item.on_hand
-    daily_usage = item.usage_rate / state.global_settings.daily_usage_day_basis
+    daily_usage = item.usage_rate / state.global_settings.day_basis
     state.is_initialized = True
 
     summary = tick_state(state)
@@ -535,7 +535,7 @@ def test_lesson_secondary_notes_render_as_collapsed_help():
     ]
     assert all(getattr(detail, "open", None) is None for detail in advanced_details)
     assert any(
-        getattr(child, "children", None) == "Simulator simplified month: 30 days"
+        getattr(child, "children", None) == "Simulator simplified month: 28 days"
         for child in level_seventeen
     )
     assert any(
@@ -909,6 +909,12 @@ def test_emergency_bridge_lesson_tracks_temporary_review_cycle_workflow():
     assert any("Bridge PO created with override: 1/1" in row for row in evaluation.metric_rows)
 
 
+def test_first_lesson_drains_whole_units():
+    item = build_level_state("level-1").items[0]
+
+    assert item.daily_usage_rate == 2.0
+
+
 def test_emergency_bridge_target_uses_smallest_review_cycle_that_clears_target():
     target_cost = 7500
 
@@ -924,7 +930,7 @@ def test_emergency_bridge_target_uses_smallest_review_cycle_that_clears_target()
     ten_day_lines, ten_day_cost = bridge_summary(10)
     eleven_day_lines, eleven_day_cost = bridge_summary(11)
 
-    assert ten_day_lines == 4
+    assert ten_day_lines == 3
     assert ten_day_cost < target_cost
     assert eleven_day_lines == 4
     assert eleven_day_cost >= target_cost

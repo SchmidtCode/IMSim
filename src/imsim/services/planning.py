@@ -15,9 +15,8 @@ def safe_div(numerator: float, denominator: float) -> float:
         return 0.0
 
 
-# Every day_basis argument below is days per month, already resolved and
-# validated by GlobalSettings (see its *_day_basis properties). The basis
-# differs by calculation, so callers pass the one for their area.
+# Every day_basis argument below is days per month, already validated by
+# GlobalSettings.
 
 
 def daily_usage_from_monthly(usage_rate: float, day_basis: float) -> float:
@@ -33,7 +32,8 @@ def review_cycle_demand(
     review_cycle_days: float,
     day_basis: float,
 ) -> float:
-    return usage_rate * (review_cycle_days / day_basis)
+    # CSD rounds the review cycle to hundredths of a month. It does not round lead time.
+    return usage_rate * round(review_cycle_days / day_basis, 2)
 
 
 def effective_review_cycle(global_settings: GlobalSettings) -> int:
@@ -71,7 +71,7 @@ def calculate_lp(usage_rate: float, global_settings: GlobalSettings, op: float) 
     return op + review_cycle_demand(
         usage_rate,
         effective_review_cycle(global_settings),
-        global_settings.review_cycle_day_basis,
+        global_settings.day_basis,
     )
 
 
@@ -83,14 +83,9 @@ def calculate_eoq(usage_rate: float, item_cost: float, global_settings: GlobalSe
     )
 
 
-def calculate_oq(eoq: float, usage_rate: float, global_settings: GlobalSettings) -> float:
-    review_cycle_qty = review_cycle_demand(
-        usage_rate,
-        effective_review_cycle(global_settings),
-        global_settings.review_cycle_day_basis,
-    )
-    annual_cap = usage_rate * 12.0
-    return max(review_cycle_qty, min(eoq, annual_cap))
+def calculate_oq(eoq: float, usage_rate: float) -> float:
+    """EOQ, capped at a year of usage. A long review cycle does not raise it."""
+    return min(eoq, usage_rate * 12.0)
 
 
 def round_up_to_pack(qty: float, pack: float) -> float:
@@ -130,13 +125,9 @@ def compute_item_pna(item: InventoryItem) -> float:
 
 def update_planning_fields(item: InventoryItem, global_settings: GlobalSettings) -> InventoryItem:
     item.pna = compute_item_pna(item)
-    item.daily_usage_rate = daily_usage_from_monthly(
-        item.usage_rate, global_settings.daily_usage_day_basis
-    )
+    item.daily_usage_rate = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
     item.surplus_line = calculate_surplus_line(item.lp, item.oq)
-    item.cp = critical_point_qty(
-        item.usage_rate, item.lead_time, global_settings.lead_time_day_basis
-    )
+    item.cp = critical_point_qty(item.usage_rate, item.lead_time, global_settings.day_basis)
     item.soq = calculate_soq(item)
     item.proposed_pna = item.pna + item.soq
     item.pna_days = safe_div(item.pna, item.daily_usage_rate)
@@ -158,14 +149,14 @@ def ensure_item_physical_defaults(
             item.usage_rate,
             item.lead_time,
             item.safety_allowance,
-            global_settings.lead_time_day_basis,
+            global_settings.day_basis,
         )
     if item.lp <= 0:
         item.lp = calculate_lp(item.usage_rate, global_settings, item.op)
     if item.eoq <= 0:
         item.eoq = calculate_eoq(item.usage_rate, item.item_cost, global_settings)
     if item.oq <= 0:
-        item.oq = calculate_oq(item.eoq, item.usage_rate, global_settings)
+        item.oq = calculate_oq(item.eoq, item.usage_rate)
     if item.op_base_raw <= 0:
         item.op_base_raw = item.op
     return update_planning_fields(item, global_settings)
@@ -190,18 +181,16 @@ def create_inventory_item(
         hits_per_month=max(0.01, float(hits_per_month)),
         on_hand=round_to_pack(max(0.0, float(pna)), max(1.0, float(standard_pack))),
     )
-    item.daily_usage_rate = daily_usage_from_monthly(
-        item.usage_rate, global_settings.daily_usage_day_basis
-    )
+    item.daily_usage_rate = daily_usage_from_monthly(item.usage_rate, global_settings.day_basis)
     item.op = calculate_op(
         item.usage_rate,
         item.lead_time,
         item.safety_allowance,
-        global_settings.lead_time_day_basis,
+        global_settings.day_basis,
     )
     item.lp = calculate_lp(item.usage_rate, global_settings, item.op)
     item.eoq = calculate_eoq(item.usage_rate, item.item_cost, global_settings)
-    item.oq = calculate_oq(item.eoq, item.usage_rate, global_settings)
+    item.oq = calculate_oq(item.eoq, item.usage_rate)
     item.op_base_raw = item.op
     return update_planning_fields(item, global_settings)
 
@@ -229,8 +218,20 @@ def update_settings_related_values(
 ) -> InventoryItem:
     item.lp = calculate_lp(item.usage_rate, global_settings, item.op)
     item.eoq = calculate_eoq(item.usage_rate, item.item_cost, global_settings)
-    item.oq = calculate_oq(item.eoq, item.usage_rate, global_settings)
+    item.oq = calculate_oq(item.eoq, item.usage_rate)
     return update_planning_fields(item, global_settings)
+
+
+def change_day_basis(state: SimulationState, day_basis: float) -> None:
+    """Set the days per month. OP depends on it, so a real change recalculates OP."""
+    if day_basis == state.global_settings.day_basis:
+        return
+    state.global_settings.day_basis = float(day_basis)
+    for item in state.items:
+        item.op = calculate_op(
+            item.usage_rate, item.lead_time, item.safety_allowance, state.global_settings.day_basis
+        )
+        item.op_base_raw = item.op
 
 
 class ProjectedOrderSummary(NamedTuple):

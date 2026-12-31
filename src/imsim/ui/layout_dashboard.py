@@ -114,13 +114,7 @@ _ASQ_CONTROLS = (
         "asq-max-diff",
         {"value": 2500, "min_value": 0, "step": 0.01},
     ),
-    ("number", "Period Days", "asq-period-days", {"value": 30, "min_value": 1}),
-    (
-        "number",
-        "Days per month",
-        "asq-day-basis-input",
-        {"min_value": 1, "step": 1, "placeholder": "Default"},
-    ),
+    ("number", "Period Days", "asq-period-days", {"value": 28, "min_value": 1}),
     (
         "toggle",
         "Include transfers in ASQ",
@@ -209,44 +203,21 @@ def _command_rail_panel() -> html.Div:
     )
 
 
-_DAY_BASIS_OVERRIDE_CONTROLS = (
-    (
-        "number",
-        "Daily usage days/month",
-        "daily-usage-day-basis-input",
-        {"min_value": 1, "step": 1, "placeholder": "Default"},
-    ),
-    (
-        "number",
-        "Lead time demand days/month",
-        "lead-time-day-basis-input",
-        {"min_value": 1, "step": 1, "placeholder": "Default"},
-    ),
-    (
-        "number",
-        "Review cycle demand days/month",
-        "review-cycle-day-basis-input",
-        {"min_value": 1, "step": 1, "placeholder": "Default"},
-    ),
-)
-
-
 def _day_basis_controls() -> html.Div:
     return html.Div(
         [
             number_field(
                 "Days per month",
                 "day-basis-input",
-                value=30,
+                value=28,
                 min_value=1,
                 step=1,
-                class_name="mb-2",
+                class_name="mb-1",
             ),
             html.Div(
-                "Leave an area blank to use the default days per month.",
+                "CSD uses 28 for every planning calculation.",
                 className="helper-copy mb-2",
             ),
-            *_controls(_DAY_BASIS_OVERRIDE_CONTROLS),
         ],
         id="day-basis-shell",
     )

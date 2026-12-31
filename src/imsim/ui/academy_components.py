@@ -107,11 +107,10 @@ def _lesson_uses_day_basis(level) -> bool:
 
 
 def _lesson_day_basis_helper(state: SimulationState) -> html.Div:
-    settings = state.global_settings
-    copy = f"Simulator simplified month: {settings.day_basis:g} days"
-    if settings.has_day_basis_overrides:
-        copy += " (some calculations use their own basis in Global Parameters)"
-    return html.Div(copy, className="helper-copy mb-2")
+    return html.Div(
+        f"Simulator simplified month: {state.global_settings.day_basis:g} days",
+        className="helper-copy mb-2",
+    )
 
 
 def _lesson_secondary_note(

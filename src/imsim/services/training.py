@@ -87,7 +87,6 @@ FULL_SIMULATOR_COLUMNS = (
 def _settings(
     *,
     review_cycle_days: int = 14,
-    day_basis: float = 30.0,
     replenishment_cost: float = 8.0,
     carrying_cost_rate: float = 0.18,
     stockout_penalty: float = 5.0,
@@ -98,7 +97,6 @@ def _settings(
 ) -> GlobalSettings:
     settings = GlobalSettings(
         review_cycle_days=review_cycle_days,
-        day_basis=day_basis,
         replenishment_cost=replenishment_cost,
         carrying_cost_rate=carrying_cost_rate,
         stockout_penalty=stockout_penalty,
@@ -134,12 +132,12 @@ def _item(
 
 def _advanced_scenario() -> tuple[ScenarioItem, ...]:
     return (
-        _item(48, 21, 95, 40, safety_allowance_pct=35, standard_pack=5, hits_per_month=10),
-        _item(90, 45, 22, 120, safety_allowance_pct=20, standard_pack=10, hits_per_month=18),
-        _item(16, 14, 145, 25, safety_allowance_pct=50, standard_pack=1, hits_per_month=4),
-        _item(60, 18, 60, 55, safety_allowance_pct=20, standard_pack=5, hits_per_month=12),
-        _item(72, 24, 42, 76, safety_allowance_pct=25, standard_pack=4, hits_per_month=14),
-        _item(36, 16, 75, 32, safety_allowance_pct=30, standard_pack=2, hits_per_month=8),
+        _item(45, 21, 95, 40, safety_allowance_pct=35, standard_pack=5, hits_per_month=10),
+        _item(84, 45, 22, 120, safety_allowance_pct=20, standard_pack=10, hits_per_month=18),
+        _item(15, 14, 145, 25, safety_allowance_pct=50, standard_pack=1, hits_per_month=4),
+        _item(56, 18, 60, 55, safety_allowance_pct=20, standard_pack=5, hits_per_month=12),
+        _item(67, 24, 42, 76, safety_allowance_pct=25, standard_pack=4, hits_per_month=14),
+        _item(34, 16, 75, 32, safety_allowance_pct=30, standard_pack=2, hits_per_month=8),
     )
 
 
@@ -164,7 +162,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         ),
         demand_mode="deterministic",
         day_window=19,
-        scenario=(_item(60, 15, 35, 34, hits_per_month=30),),
+        scenario=(_item(56, 15, 35, 34, hits_per_month=28),),
         visible_panels=frozenset({"graph", "service", "inventory", "session"}),
         visible_columns=("item", "on_hand", "daily_usage", "backorder"),
         allowed_actions=frozenset(),
@@ -194,7 +192,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         ),
         demand_mode="deterministic",
         day_window=24,
-        scenario=(_item(60, 10, 28, 24, standard_pack=5, hits_per_month=30),),
+        scenario=(_item(56, 10, 28, 24, standard_pack=5, hits_per_month=28),),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "on_hand", "on_order", "backorder", "pna", "op"),
         allowed_actions=frozenset({"guided_po"}),
@@ -226,7 +224,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         ),
         demand_mode="deterministic",
         day_window=12,
-        scenario=(_item(60, 4, 24, 8, standard_pack=5, hits_per_month=30),),
+        scenario=(_item(56, 4, 24, 8, standard_pack=5, hits_per_month=28),),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "on_hand", "on_order", "daily_usage", "pna", "backorder"),
         allowed_actions=frozenset({"guided_po"}),
@@ -254,9 +252,9 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=5,
         scenario=(
-            _item(60, 10, 18, 20, hits_per_month=2),
-            _item(60, 10, 18, 20, hits_per_month=30),
-            _item(15, 10, 80, 8, hits_per_month=1),
+            _item(56, 10, 18, 20, hits_per_month=2),
+            _item(56, 10, 18, 20, hits_per_month=28),
+            _item(14, 10, 80, 8, hits_per_month=1),
         ),
         visible_panels=frozenset({"service", "inventory", "session"}),
         visible_columns=("item", "usage_rate", "hits_per_month", "on_hand", "daily_usage"),
@@ -285,9 +283,9 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=6,
         scenario=(
-            _item(30, 10, 16, 12, hits_per_month=8),
-            _item(60, 10, 20, 20, hits_per_month=16),
-            _item(90, 10, 28, 28, hits_per_month=24),
+            _item(28, 10, 16, 12, hits_per_month=8),
+            _item(56, 10, 20, 20, hits_per_month=16),
+            _item(84, 10, 28, 28, hits_per_month=24),
         ),
         visible_panels=frozenset({"service", "inventory", "session"}),
         visible_columns=("item", "usage_rate", "daily_usage", "on_hand", "backorder"),
@@ -318,7 +316,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         ),
         demand_mode="deterministic",
         day_window=6,
-        scenario=(_item(45, 8, 30, 10, standard_pack=5, hits_per_month=18),),
+        scenario=(_item(42, 8, 30, 10, standard_pack=5, hits_per_month=18),),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "on_hand", "on_order", "lead_time", "pna", "soq"),
         allowed_actions=frozenset({"guided_po"}),
@@ -346,8 +344,8 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=8,
         scenario=(
-            _item(60, 10, 28, 18, standard_pack=5, hits_per_month=24),
-            _item(30, 8, 18, 10, standard_pack=2, hits_per_month=8),
+            _item(56, 10, 28, 18, standard_pack=5, hits_per_month=24),
+            _item(28, 8, 18, 10, standard_pack=2, hits_per_month=8),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "on_hand", "on_order", "backorder", "pna", "op"),
@@ -381,9 +379,9 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=20,
         scenario=(
-            _item(60, 10, 28, 24, hits_per_month=30),
-            _item(90, 12, 42, 42, hits_per_month=30),
-            _item(30, 15, 20, 20, hits_per_month=30),
+            _item(56, 10, 28, 24, hits_per_month=28),
+            _item(84, 12, 42, 42, hits_per_month=28),
+            _item(28, 15, 20, 20, hits_per_month=28),
         ),
         visible_panels=frozenset({"service", "inventory", "session", "actions"}),
         visible_columns=(
@@ -420,8 +418,8 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=10,
         scenario=(
-            _item(60, 15, 28, 42, safety_allowance_pct=0, hits_per_month=20),
-            _item(60, 15, 28, 42, safety_allowance_pct=50, hits_per_month=20),
+            _item(56, 15, 28, 42, safety_allowance_pct=0, hits_per_month=20),
+            _item(56, 15, 28, 42, safety_allowance_pct=50, hits_per_month=20),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session"}),
         visible_columns=("item", "usage_rate", "lead_time", "safety_allowance", "op", "on_hand"),
@@ -450,10 +448,10 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="stochastic",
         day_window=25,
         scenario=(
-            _item(48, 21, 95, 52, safety_allowance_pct=25, standard_pack=5, hits_per_month=10),
-            _item(72, 18, 34, 58, safety_allowance_pct=20, standard_pack=2, hits_per_month=12),
-            _item(30, 14, 64, 28, safety_allowance_pct=30, standard_pack=1, hits_per_month=8),
-            _item(54, 28, 22, 60, safety_allowance_pct=15, standard_pack=4, hits_per_month=16),
+            _item(45, 21, 95, 52, safety_allowance_pct=25, standard_pack=5, hits_per_month=10),
+            _item(67, 18, 34, 58, safety_allowance_pct=20, standard_pack=2, hits_per_month=12),
+            _item(28, 14, 64, 28, safety_allowance_pct=30, standard_pack=1, hits_per_month=8),
+            _item(50, 28, 22, 60, safety_allowance_pct=15, standard_pack=4, hits_per_month=16),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=(
@@ -492,10 +490,10 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=8,
         scenario=(
-            _item(90, 15, 22, 80, safety_allowance_pct=20, hits_per_month=45),
-            _item(48, 20, 95, 50, safety_allowance_pct=30, hits_per_month=10),
-            _item(12, 12, 180, 20, safety_allowance_pct=40, hits_per_month=2),
-            _item(6, 30, 45, 12, safety_allowance_pct=50, hits_per_month=0.5),
+            _item(84, 15, 22, 80, safety_allowance_pct=20, hits_per_month=45),
+            _item(45, 20, 95, 50, safety_allowance_pct=30, hits_per_month=10),
+            _item(11, 12, 180, 20, safety_allowance_pct=40, hits_per_month=2),
+            _item(5.6, 30, 45, 12, safety_allowance_pct=50, hits_per_month=0.5),
         ),
         visible_panels=frozenset({"service", "inventory", "session"}),
         visible_columns=("item", "hits_per_month", "usage_rate", "item_cost", "pna", "op"),
@@ -527,10 +525,10 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="stochastic",
         day_window=18,
         scenario=(
-            _item(48, 21, 95, 40, safety_allowance_pct=25, standard_pack=5, hits_per_month=10),
-            _item(72, 18, 34, 52, safety_allowance_pct=20, standard_pack=2, hits_per_month=12),
-            _item(30, 14, 64, 28, safety_allowance_pct=30, standard_pack=1, hits_per_month=8),
-            _item(54, 28, 22, 56, safety_allowance_pct=15, standard_pack=4, hits_per_month=16),
+            _item(45, 21, 95, 40, safety_allowance_pct=25, standard_pack=5, hits_per_month=10),
+            _item(67, 18, 34, 52, safety_allowance_pct=20, standard_pack=2, hits_per_month=12),
+            _item(28, 14, 64, 28, safety_allowance_pct=30, standard_pack=1, hits_per_month=8),
+            _item(50, 28, 22, 56, safety_allowance_pct=15, standard_pack=4, hits_per_month=16),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "usage_rate", "lead_time", "pna", "op", "lp", "soq"),
@@ -564,9 +562,9 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=40,
         scenario=(
-            _item(60, 18, 40, 60, safety_allowance_pct=20, standard_pack=5, hits_per_month=18),
-            _item(45, 15, 22, 42, safety_allowance_pct=20, standard_pack=5, hits_per_month=12),
-            _item(30, 20, 75, 38, safety_allowance_pct=25, standard_pack=1, hits_per_month=7),
+            _item(56, 18, 40, 60, safety_allowance_pct=20, standard_pack=5, hits_per_month=18),
+            _item(42, 15, 22, 42, safety_allowance_pct=20, standard_pack=5, hits_per_month=12),
+            _item(28, 20, 75, 38, safety_allowance_pct=25, standard_pack=1, hits_per_month=7),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "pna", "op", "lp", "days_to_op", "soq"),
@@ -629,7 +627,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         formula="EOQ balances annual replenishment cost and carrying cost",
         tutorial_steps=(
             "EOQ is calculated per item because usage, item cost, K-cost, and R-cost differ.",
-            "Order quantity starts from EOQ but is bounded by practical minimums and maximums.",
+            "Order quantity starts from EOQ and is capped at one year of usage.",
             (
                 "Place at least one custom order to feel the difference between "
                 "deciding and accepting."
@@ -736,9 +734,9 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=1,
         scenario=(
-            _item(90, 30, 18, 60, safety_allowance_pct=50, standard_pack=10, hits_per_month=24),
-            _item(24, 15, 150, 180, safety_allowance_pct=25, standard_pack=1, hits_per_month=3),
-            _item(54, 18, 42, 65, safety_allowance_pct=20, standard_pack=6, hits_per_month=12),
+            _item(84, 30, 18, 60, safety_allowance_pct=50, standard_pack=10, hits_per_month=24),
+            _item(22, 15, 150, 180, safety_allowance_pct=25, standard_pack=1, hits_per_month=3),
+            _item(50, 18, 42, 65, safety_allowance_pct=20, standard_pack=6, hits_per_month=12),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session"}),
         visible_columns=("item", "pna", "cp", "op", "lp", "oq", "surplus_line"),
@@ -791,10 +789,10 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         demand_mode="deterministic",
         day_window=1,
         scenario=(
-            _item(90, 20, 90, 50, safety_allowance_pct=25, standard_pack=5, hits_per_month=30),
-            _item(60, 15, 35, 50, safety_allowance_pct=20, standard_pack=5, hits_per_month=12),
-            _item(30, 30, 120, 45, safety_allowance_pct=20, standard_pack=1, hits_per_month=5),
-            _item(45, 10, 22, 15, safety_allowance_pct=30, standard_pack=4, hits_per_month=18),
+            _item(84, 20, 90, 50, safety_allowance_pct=25, standard_pack=5, hits_per_month=28),
+            _item(56, 15, 35, 50, safety_allowance_pct=20, standard_pack=5, hits_per_month=12),
+            _item(42, 20, 120, 52, safety_allowance_pct=20, standard_pack=1, hits_per_month=5),
+            _item(42, 10, 22, 15, safety_allowance_pct=30, standard_pack=4, hits_per_month=18),
         ),
         visible_panels=frozenset({"graph", "service", "inventory", "session", "actions"}),
         visible_columns=("item", "pna", "op", "lp", "usage_rate", "soq", "on_order", "backorder"),
@@ -808,7 +806,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
         },
         global_settings=_settings(
             review_cycle_days=7,
-            replenishment_cost=1.5,
+            replenishment_cost=8.0,
             carrying_cost_rate=0.30,
             stockout_penalty=6.0,
             gross_margin=0.18,
