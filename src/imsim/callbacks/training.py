@@ -591,9 +591,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             po_label,
             graph_title,
             service_panel_title,
-            "Inventory"
-            if is_simulator or (level is not None and (level.index == 2 or level.index >= 6))
-            else "Lesson items",
+            "Inventory",
             ctx.panel_style("actions" in panels),
             ctx.panel_style("policy" in panels),
             ctx.panel_style("session" in panels),
@@ -601,7 +599,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             ctx.panel_style("service" in panels),
             ctx.panel_style("costs" in panels),
             ctx.panel_style("sales" in panels),
-            ctx.panel_style("inventory" in panels and not (level is not None and level.index == 1)),
+            ctx.panel_style("inventory" in panels),
             ctx.panel_style("exceptions" in panels),
             ctx.panel_style("kpi" in panels),
             ctx.panel_style(is_action_allowed(state, "guided_po")),

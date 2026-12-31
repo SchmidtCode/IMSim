@@ -11,7 +11,6 @@ from ..services.planning import item_on_order
 from ..services.training import (
     active_layout_variant,
     active_level,
-    lesson_days_remaining,
     uses_simulator_layout,
     visible_columns,
 )
@@ -105,31 +104,7 @@ def _lesson_snapshot_disclosure(
     )
 
 
-def _lesson_item_snapshot_columns(level_index: int) -> tuple[str, ...]:
-    return {
-        1: ("item", "on_hand", "daily_usage", "backorder"),
-        2: ("item", "on_hand", "on_order", "backorder", "pna"),
-        3: ("item", "on_hand", "daily_usage", "backorder"),
-        4: ("item", "monthly_usage", "hits_per_month", "on_hand"),
-        5: ("item", "monthly_usage", "daily_usage", "on_hand"),
-        6: ("item", "on_hand", "on_order", "lead_time", "pna"),
-        7: ("item", "on_hand", "on_order", "backorder", "pna"),
-        8: ("item", "on_hand", "monthly_usage", "op", "days_to_op"),
-        9: ("item", "safety_allowance", "op", "on_hand"),
-        10: ("item", "pna", "op", "safety_allowance", "soq"),
-        11: ("item", "hits_per_month", "monthly_usage", "pna"),
-        12: ("item", "pna", "op", "lp", "soq"),
-        13: ("item", "pna", "op", "lp", "soq"),
-        14: ("item", "item_cost", "pna", "soq"),
-        15: ("item", "eoq", "oq", "pna", "op"),
-        16: ("item", "pna", "oq", "standard_pack", "soq"),
-        17: ("item", "pna", "cp", "surplus_line"),
-        18: ("item", "pna", "op", "lp", "soq", "on_order"),
-        19: ("item", "pna", "op", "lp", "soq"),
-    }.get(level_index, ("item", "on_hand", "on_order", "backorder"))
-
-
-_LESSON_ITEM_SNAPSHOT_LABELS = {
+_LESSON_ITEM_LABELS = {
     "item": "Item",
     "on_hand": "On Hand",
     "daily_usage": "Daily Usage",
@@ -152,7 +127,7 @@ _LESSON_ITEM_SNAPSHOT_LABELS = {
     "days_to_op": "Days to OP",
 }
 
-_LESSON_ITEM_SNAPSHOT_FORMATTERS: dict[str, Callable[[int, InventoryItem], str]] = {
+_LESSON_ITEM_FORMATTERS: dict[str, Callable[[int, InventoryItem], str]] = {
     "item": lambda index, _item: str(index),
     "on_hand": lambda _index, item: f"{item.on_hand:.1f}",
     "daily_usage": lambda _index, item: f"{item.daily_usage_rate.daily():.1f}",
@@ -176,23 +151,11 @@ _LESSON_ITEM_SNAPSHOT_FORMATTERS: dict[str, Callable[[int, InventoryItem], str]]
 }
 
 
-def _lesson_item_snapshot_value(column: str, index: int, item: InventoryItem) -> str:
+def _lesson_item_value(column: str, index: int, item: InventoryItem) -> str:
     try:
-        return _LESSON_ITEM_SNAPSHOT_FORMATTERS[column](index, item)
+        return _LESSON_ITEM_FORMATTERS[column](index, item)
     except KeyError as exc:
-        raise ValueError(f"Unsupported lesson snapshot column: {column}") from exc
-
-
-def _lesson_item_snapshot_block(level_index: int, items: list[InventoryItem]) -> html.Div:
-    columns = _lesson_item_snapshot_columns(level_index)
-    return _lesson_snapshot_table(
-        "Inventory",
-        tuple(_LESSON_ITEM_SNAPSHOT_LABELS[column] for column in columns),
-        tuple(
-            tuple(_lesson_item_snapshot_value(column, index, item) for column in columns)
-            for index, item in enumerate(items, start=1)
-        ),
-    )
+        raise ValueError(f"Unsupported lesson item column: {column}") from exc
 
 
 def _lesson_position_snapshot_block(state: SimulationState) -> html.Div:
@@ -239,23 +202,18 @@ def _compact_number(text: str) -> str:
 
 
 def _lesson_numbers_block(state: SimulationState) -> html.Div:
-    """The lesson's inventory columns as a plain table, shown in the phone landscape layout."""
+    """The lesson's inventory as a plain table. Phone landscape shows it instead of the grid."""
     columns = visible_columns(state)
     return html.Div(
         html.Table(
             [
-                html.Thead(
-                    html.Tr([html.Th(_LESSON_ITEM_SNAPSHOT_LABELS[column]) for column in columns])
-                ),
+                html.Caption("Inventory"),
+                html.Thead(html.Tr([html.Th(_LESSON_ITEM_LABELS[column]) for column in columns])),
                 html.Tbody(
                     [
                         html.Tr(
                             [
-                                html.Td(
-                                    _compact_number(
-                                        _lesson_item_snapshot_value(column, index, item)
-                                    )
-                                )
+                                html.Td(_compact_number(_lesson_item_value(column, index, item)))
                                 for column in columns
                             ]
                         )
@@ -294,138 +252,68 @@ def _service_card_sections(state: SimulationState, snapshot_open: bool) -> list:
     if level is not None and level.index == 1 and state.items:
         item = state.items[0]
         status = "Depleted" if item.on_hand <= 0 else "Available"
-        return [
-            html.H3(LESSON_SNAPSHOT_TITLE, className="panel-title"),
-            html.Div(
-                [
-                    _lesson_snapshot_table(
-                        "Service",
-                        ("On Hand", "Daily Usage", "Backorder", "Status"),
-                        (
-                            (
-                                f"{item.on_hand:.1f} units",
-                                f"{item.daily_usage_rate.daily():.1f} units/day",
-                                f"{item.backorder:.1f} units",
-                                status,
-                            ),
-                        ),
-                    ),
-                    _lesson_snapshot_table(
-                        "Inventory",
-                        ("Item", "On Hand", "Daily Usage", "Backorder"),
-                        (
-                            (
-                                "1",
-                                f"{item.on_hand:.0f}",
-                                f"{item.daily_usage_rate.daily():.0f}",
-                                f"{item.backorder:.0f}",
-                            ),
-                        ),
-                    ),
-                ],
-                className="lesson-snapshot-stack",
+        snapshot_body = _lesson_snapshot_table(
+            "Service",
+            ("On Hand", "Daily Usage", "Backorder", "Status"),
+            (
+                (
+                    f"{item.on_hand:.1f} units",
+                    f"{item.daily_usage_rate.daily():.1f} units/day",
+                    f"{item.backorder:.1f} units",
+                    status,
+                ),
             ),
-        ]
-    if level is not None and level.index == 2 and state.items:
-        item = state.items[0]
-        pna_at_or_above_op = sum(1 for candidate in state.items if candidate.pna >= candidate.op)
-        reorder_target = int(level.win_conditions.get("guided_order_below_op_min", 1))
-        snapshot_body = html.Div(
-            [
-                _lesson_snapshot_table(
-                    "PNA Position",
-                    ("On Hand", "On Order", "Backorder", "PNA", "OP"),
-                    (
-                        (
-                            f"{item.on_hand:.1f}",
-                            f"{item_on_order(item):.1f}",
-                            f"{item.backorder:.1f}",
-                            f"{item.pna:.1f}",
-                            f"{item.op:.1f}",
-                        ),
-                    ),
-                ),
-                _lesson_snapshot_table(
-                    "Goal Check",
-                    ("Close PNA >= OP", "Below-OP Reorders", "Days Left"),
-                    (
-                        (
-                            f"{pna_at_or_above_op}/{len(state.items)}",
-                            f"{state.training.guided_orders_below_op}/{reorder_target}",
-                            str(lesson_days_remaining(state)),
-                        ),
-                    ),
-                ),
-            ],
-            className="lesson-snapshot-grid",
         )
         return [
             _lesson_snapshot_disclosure(
                 snapshot_body,
-                hint="PNA and goal status",
+                hint="Stock status",
                 open_by_default=snapshot_open,
             )
         ]
-    if level is not None and level.index == 3 and state.items:
-        snapshot_body = html.Div(
-            [
-                html.Div(
-                    [
-                        _lesson_snapshot_table(
-                            "Service",
-                            ("Orders", "Stockouts", "Today Fill", "Total Fill", "Zero Available"),
-                            (
-                                (
-                                    str(today.orders),
-                                    str(today.orders_stockout),
-                                    format_percent(fill_today),
-                                    format_percent(fill_total),
-                                    str(today.zero_on_hand_hits),
-                                ),
-                            ),
-                        ),
-                        _lesson_position_snapshot_block(state),
-                    ],
-                    className="lesson-snapshot-grid",
+    if level is not None and level.index == 2 and state.items:
+        item = state.items[0]
+        snapshot_body = _lesson_snapshot_table(
+            "PNA Position",
+            ("On Hand", "On Order", "Backorder", "PNA", "OP"),
+            (
+                (
+                    f"{item.on_hand:.1f}",
+                    f"{item_on_order(item):.1f}",
+                    f"{item.backorder:.1f}",
+                    f"{item.pna:.1f}",
+                    f"{item.op:.1f}",
                 ),
-                _lesson_item_snapshot_block(level.index, state.items),
-            ],
-            className="lesson-snapshot-stack",
+            ),
         )
         return [
             _lesson_snapshot_disclosure(
                 snapshot_body,
-                hint="Service and order-point status",
+                hint="PNA position",
                 open_by_default=snapshot_open,
             )
         ]
     if level is not None and state.items:
-        top_blocks = [
-            _lesson_snapshot_table(
-                "Service",
-                ("Orders", "Stockouts", "Today Fill", "Total Fill", "Zero Available"),
+        service_block = _lesson_snapshot_table(
+            "Service",
+            ("Orders", "Stockouts", "Today Fill", "Total Fill", "Zero Available"),
+            (
                 (
-                    (
-                        str(today.orders),
-                        str(today.orders_stockout),
-                        format_percent(fill_today),
-                        format_percent(fill_total),
-                        str(today.zero_on_hand_hits),
-                    ),
+                    str(today.orders),
+                    str(today.orders_stockout),
+                    format_percent(fill_today),
+                    format_percent(fill_total),
+                    str(today.zero_on_hand_hits),
                 ),
             ),
-            _lesson_position_snapshot_block(state),
-        ]
+        )
         return [
             _lesson_snapshot_disclosure(
                 html.Div(
-                    [
-                        html.Div(top_blocks, className="lesson-snapshot-grid"),
-                        _lesson_item_snapshot_block(level.index, state.items),
-                    ],
-                    className="lesson-snapshot-stack",
+                    [service_block, _lesson_position_snapshot_block(state)],
+                    className="lesson-snapshot-grid",
                 ),
-                hint="Service, position, and item status",
+                hint="Service and position status",
                 open_by_default=snapshot_open,
             )
         ]

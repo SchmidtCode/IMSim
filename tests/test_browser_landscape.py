@@ -16,7 +16,7 @@ FIRST_SCREEN = (
     "#experience-reference-button",
     "#return-to-menu-button",
 )
-BELOW_FOLD = ("#reset-button", "#theme-toggle", "#sim-speed-slider", "#inventory-panel")
+BELOW_FOLD = ("#reset-button", "#theme-toggle", "#sim-speed-slider")
 
 
 @pytest.fixture
@@ -101,6 +101,21 @@ def test_landscape_lesson_without_chart_leads_with_numbers(phone_page):
     for selector in (*FIRST_SCREEN, "#service-panel"):
         _assert_on_first_screen(page, selector, 844, 390)
     _assert_on_first_screen(page, ".hero-summary", 844, 390)
+
+
+@pytest.mark.parametrize("level", [1, 2, 4, 15])
+def test_landscape_lists_items_once_under_a_title(phone_page, level):
+    page = phone_page(level, 844, 390)
+
+    assert page.locator(".lesson-landscape-numbers caption").inner_text() == "Inventory"
+    assert page.locator("#inventory-panel").is_hidden()
+    # Lessons 1 and 2 have nothing to add to the table, so no empty snapshot is left behind.
+    snapshot = page.locator("#lesson-snapshot-disclosure")
+    assert snapshot.is_hidden() if level < 3 else snapshot.is_visible()
+
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.locator("#inventory-table-grid .ag-row").first.wait_for(state="visible")
+    assert page.locator(".lesson-landscape-numbers").is_hidden()
 
 
 def test_landscape_hidden_controls_stay_reachable(phone_page):

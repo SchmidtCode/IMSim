@@ -1821,10 +1821,6 @@ body {
   padding-block: 0.72rem;
 }
 
-.dashboard-shell.lesson-dashboard #service-panel .lesson-snapshot-stack {
-  gap: var(--imsim-lesson-card-gap);
-}
-
 .dashboard-shell.lesson-dashboard #service-panel .lesson-snapshot-disclosure {
   gap: var(--imsim-lesson-card-gap);
 }
@@ -1859,15 +1855,6 @@ body {
   #service-panel
   .lesson-snapshot-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-}
-
-.dashboard-shell.lesson-dashboard.lesson-level-18
-  #service-panel
-  .lesson-snapshot-stack,
-.dashboard-shell.lesson-dashboard.lesson-level-19
-  #service-panel
-  .lesson-snapshot-stack {
-  gap: 0.6rem;
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-18
@@ -2101,10 +2088,15 @@ body {
   order: 3;
 }
 
+.dashboard-shell.lesson-dashboard.lesson-level-1 #inventory-table-grid,
 .dashboard-shell.lesson-dashboard.lesson-level-3 #inventory-table-grid {
   min-height: 5rem !important;
 }
 
+.dashboard-shell.lesson-dashboard.lesson-level-1
+  #inventory-table-grid
+  > div
+  > .ag-root-wrapper.ag-layout-auto-height,
 .dashboard-shell.lesson-dashboard.lesson-level-3
   #inventory-table-grid
   > div
@@ -3345,16 +3337,12 @@ body {
 
   .dashboard-shell.lesson-dashboard.lesson-level-1 .dashboard-main-layout {
     display: grid;
-    grid-template-columns:
-      minmax(
-        var(--imsim-size-lesson-grid-min),
-        var(--imsim-size-lesson-grid-max)
-      )
-      minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    grid-template-columns: minmax(17rem, 20rem) minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       "session graph"
-      "service graph";
+      "session inventory"
+      "session service";
     gap: var(--imsim-lesson-gap);
     align-items: start;
     padding-bottom: 1rem;
@@ -3368,6 +3356,7 @@ body {
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel,
+  .dashboard-shell.lesson-dashboard.lesson-level-1 #inventory-panel,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #session-panel,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #graph-panel {
     padding: 0;
@@ -3377,8 +3366,14 @@ body {
     flex: 0 0 auto !important;
   }
 
-  .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel {
+  .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel,
+  .dashboard-shell.lesson-dashboard.lesson-level-1 #inventory-panel {
     margin-top: 0 !important;
+  }
+
+  .dashboard-shell.lesson-dashboard.lesson-level-1 #inventory-panel {
+    grid-area: inventory;
+    display: flex;
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel {
@@ -3399,6 +3394,7 @@ body {
   }
 
   .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel > .card,
+  .dashboard-shell.lesson-dashboard.lesson-level-1 #inventory-panel > .card,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #session-panel > .card,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #graph-panel > .card {
     width: 100%;
@@ -3431,16 +3427,10 @@ body {
     margin-top: 0 !important;
   }
 
-  .dashboard-shell.lesson-dashboard.lesson-level-1 #service-panel .card-body,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #session-panel .card-body {
     padding: 0.8rem 0.85rem;
   }
 
-  .dashboard-shell.lesson-dashboard.lesson-level-1
-    #service-panel
-    > .card
-    > .card-body
-    > .panel-title,
   .dashboard-shell.lesson-dashboard.lesson-level-1 #session-panel .panel-label {
     margin-bottom: 0.35rem;
   }
@@ -4370,8 +4360,7 @@ body {
   grid-template-columns: 1fr;
 }
 
-/* Lessons title the snapshot inside service_card_children (the disclosure
-   summary, or a heading in lesson 1), so the shared card title is hidden. */
+/* The Lesson Snapshot disclosure is its own title, so the shared card title is hidden. */
 .lesson-dashboard #service-panel-title {
   display: none;
 }
@@ -4773,8 +4762,23 @@ body {
     overflow-x: auto;
   }
 
-  #app-theme #dashboard-shell.lesson-dashboard.lesson-level-1 #service-card .lesson-snapshot-stack {
-    display: none;
+  /* The plain table lists the same columns, so the grid would repeat it. The
+     snapshots of lessons 1 and 2 only hold that one item's numbers. */
+  #app-theme #dashboard-shell.lesson-dashboard #inventory-panel,
+  #app-theme
+    #dashboard-shell.lesson-dashboard:is(.lesson-level-1, .lesson-level-2)
+    #lesson-snapshot-disclosure {
+    display: none !important;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table caption {
+    padding: 0 0.25rem 0.125rem;
+    caption-side: top;
+    color: var(--imsim-ink);
+    font-family: "Space Grotesk", "IBM Plex Sans", sans-serif;
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.2;
   }
 
   #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table {
@@ -4961,7 +4965,6 @@ body {
     #dashboard-shell.lesson-dashboard
     :is(
       #kpi-strip,
-      #inventory-panel,
       #costs-panel,
       #sales-panel,
       #exceptions-panel,
@@ -4995,10 +4998,6 @@ body {
 
   #app-theme #dashboard-shell.lesson-dashboard #kpi-strip {
     order: 1;
-  }
-
-  #app-theme #dashboard-shell.lesson-dashboard #inventory-panel {
-    order: 2;
   }
 
   #app-theme #dashboard-shell.lesson-dashboard #costs-panel {
