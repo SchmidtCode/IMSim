@@ -4,9 +4,9 @@ import os
 import signal
 import threading
 import time
-from dataclasses import dataclass
 
 from ..repository import SessionRepository
+from .maintenance_state import MaintenanceState, MaintenanceStore
 
 # How often each browser asks whether maintenance is scheduled. Idle polling is slow so
 # pages reach network idle and the server isn't asked every second per visitor; once a
@@ -15,41 +15,27 @@ MAINTENANCE_POLL_IDLE_MS = 15_000
 MAINTENANCE_POLL_ACTIVE_MS = 1_000
 
 
-@dataclass(slots=True)
-class MaintenanceState:
-    active: bool = False
-    at: float = 0.0
-    message: str = ""
-    closing: bool = False
-
-
 class MaintenanceController:
-    def __init__(self, repository: SessionRepository, allow_dev_shutdown: bool):
+    def __init__(
+        self,
+        repository: SessionRepository,
+        allow_dev_shutdown: bool,
+        store: MaintenanceStore | None = None,
+    ):
         self._repository = repository
         self._allow_dev_shutdown = allow_dev_shutdown
-        self._state = MaintenanceState()
-        self._lock = threading.RLock()
+        self._store = store or MaintenanceStore()
         self._watchdog_started = False
 
     def schedule_shutdown_in(self, minutes: float, message: str = "Maintenance") -> None:
-        with self._lock:
-            self._state.active = True
-            self._state.at = time.time() + max(0.0, float(minutes)) * 60.0
-            self._state.message = message
-            self._state.closing = False
+        at = time.time() + max(0.0, float(minutes)) * 60.0
+        self._store.write(MaintenanceState(active=True, at=at, message=message))
 
     def cancel_shutdown(self) -> None:
-        with self._lock:
-            self._state = MaintenanceState()
+        self._store.write(MaintenanceState())
 
     def snapshot(self) -> MaintenanceState:
-        with self._lock:
-            return MaintenanceState(
-                active=self._state.active,
-                at=self._state.at,
-                message=self._state.message,
-                closing=self._state.closing,
-            )
+        return self._store.read()
 
     def gentle_stop_all_sessions(self) -> None:
         self._repository.pause_all()
@@ -57,15 +43,13 @@ class MaintenanceController:
 
     def heartbeat(self) -> MaintenanceState:
         state = self.snapshot()
-        if not state.active:
-            return state
-        remaining = state.at - time.time()
-        if remaining <= 0.5 and not state.closing:
+        # Every worker gets here, but only the first one pauses the sessions. A restart
+        # pauses them right away, then once more in case someone pressed Start since.
+        if state.restarting and self._store.claim("restarting", state):
             self.gentle_stop_all_sessions()
-            with self._lock:
-                self._state.closing = True
-                state = self.snapshot()
-            if self._allow_dev_shutdown:
+        if state.closing and self._store.claim("closing", state):
+            self.gentle_stop_all_sessions()
+            if self._allow_dev_shutdown and not state.restarting:
                 os.kill(os.getpid(), signal.SIGTERM)
         return state
 

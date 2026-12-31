@@ -60,7 +60,8 @@ class SessionRepository(ABC):
     def save(self, session_id: str, state: SimulationState) -> None: ...
 
     @abstractmethod
-    def pause_all(self) -> None: ...
+    def pause_all(self) -> None:
+        """Pause every running session."""
 
     def reset(self, session_id: str) -> SimulationState:
         """Replace the session with a fresh default state, creating it if needed.
@@ -166,7 +167,7 @@ class FileSessionRepository(SessionRepository):
                 continue
             with lock:
                 state = self._load_path(path)
-                if state is None:
+                if state is None or not state.is_initialized:
                     continue
                 state.is_initialized = False
                 state.revision += 1
@@ -323,9 +324,12 @@ class DatabaseSessionRepository(SessionRepository):
 
     def pause_all(self) -> None:
         with self._guard(), self._session_factory() as session:
-            records = session.scalars(select(SessionStateRecord)).all()
+            # Lock the rows, so a day another worker saves meanwhile isn't overwritten.
+            records = session.scalars(select(SessionStateRecord).with_for_update()).all()
             for record in records:
                 state = self._state_from_record(record)
+                if not state.is_initialized:
+                    continue
                 state.is_initialized = False
                 state.revision += 1
                 record.state_json = state.to_dict()

@@ -28,9 +28,13 @@
 - Apply ASQ Now includes the current month so far and no longer starts a new month.
 - The certification lesson and the simulator show Raw OP next to OP.
 - Lesson 10's Inventory card includes SOQ, which was only in its snapshot before.
+- When the container is stopped for an update, connected users see a notice, running simulations pause
+  and are saved, and open pages reload once IMSim is back (#45). The Compose files turn this on.
 
 ## Fixed
 
+- A scheduled maintenance countdown reaches every user. Before, each Gunicorn worker kept its own.
+- The page unlocks after maintenance ends or is canceled in the final minute. It stayed locked before.
 - In phone landscape, Reference and Return to Academy look like buttons (#111), Restart Lesson and
   Light Mode share their row evenly (#112), and all four show a keyboard focus ring again.
 - On phones, the Lesson Snapshot lists its values in label and value rows, so column headers no longer
@@ -51,6 +55,9 @@
 
 ## Upgrading
 
+- To get the update notice, add `stop_grace_period: 120s` and `IMSIM_SHUTDOWN_NOTICE_SECONDS` to an
+  existing `docker-compose.yml`. See
+  [Update notice](https://github.com/SchmidtCode/IMSim/blob/main/docs/deployment.md#update-notice).
 - Sessions saved by earlier releases have no ASQ history yet. An order point ASQ had raised stays
   until the next month-end or settings change, and is then recalculated.
 - Saved sessions keep their usage and days per month. Going back to an earlier version afterward

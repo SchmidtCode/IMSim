@@ -50,9 +50,12 @@ def _stores_and_intervals(config: IMSimConfig) -> list:
             id="shutdown-poll",
             interval=MAINTENANCE_POLL_IDLE_MS,
             n_intervals=0,
-            disabled=not (config.admin_token or config.allow_dev_shutdown),
+            disabled=not config.maintenance_enabled,
         ),
         html.Div(id="maintenance-banner"),
+        # True while maintenance locks the page. The page reloads when that ends.
+        dcc.Store(id="maintenance-locked", data=False),
+        dcc.Store(id="maintenance-reload-sink"),
     ]
 
 
