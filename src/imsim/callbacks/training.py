@@ -72,13 +72,12 @@ def _dashboard_item_signature(item) -> dict[str, float]:
     return {
         key: getattr(item, key)
         for key in (
-            "usage_rate",
+            "monthly_usage",
             "lead_time",
             "item_cost",
             "safety_allowance",
             "standard_pack",
             "hits_per_month",
-            "daily_usage_rate",
             "op",
             "lp",
             "eoq",
@@ -153,7 +152,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("asq-max-diff", "value"),
             Output("asq-period-days", "value"),
             Output("asq-include-transfers", "value"),
-            Output("day-basis-input", "value"),
+            Output("days-per-month-input", "value"),
             Output("review-cycle-override-input", "value"),
             Output("review-cycle-override-indicator", "children"),
             Output("review-cycle-override-indicator", "style"),
@@ -180,7 +179,7 @@ def register_training_callbacks(ctx: CallbackRegistrarContext) -> None:
             settings.asq.max_amount_diff,
             settings.asq.period_days,
             settings.asq.include_transfers,
-            settings.day_basis,
+            settings.days_per_month,
             override or settings.review_cycle_days,
             f"Review Cycle Override Active: {override} days" if override_active else "",
             {} if override_active else {"display": "none"},

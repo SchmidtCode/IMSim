@@ -34,7 +34,7 @@ def test_coerce_uploaded_normalizes_headers():
     )
     normalized = coerce_uploaded(frame)
     assert list(normalized.columns) == [
-        "usage_rate",
+        "monthly_usage",
         "lead_time_days",
         "item_cost",
         "initial_pna",
@@ -44,11 +44,44 @@ def test_coerce_uploaded_normalizes_headers():
     ]
 
 
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+TEMPLATE_HEADERS = [
+    "Monthly Usage",
+    "Lead Time (Days)",
+    "Item Cost",
+    "Initial PNA",
+    "Safety Allowance (%)",
+    "Standard Pack",
+    "Hits Per Month",
+]
+
+
+@pytest.mark.parametrize("filename", ["sample-items.csv", "Example.xlsx"])
+def test_example_files_share_the_template_headers_and_import(filename):
+    payload = _encode_bytes((EXAMPLES / filename).read_bytes())
+
+    frame = read_uploaded_table(payload, filename)
+
+    assert list(frame.columns) == TEMPLATE_HEADERS
+    assert len(coerce_uploaded(frame)) == 3
+
+
+@pytest.mark.parametrize(
+    "header", ["Monthly Usage", "Usage Rate", "usage_rate", "Usage Rate (Per Month)"]
+)
+def test_files_from_earlier_templates_still_import(header):
+    values = dict(zip([header, *TEMPLATE_HEADERS[1:]], [10, 30, 5, 1, 20, 1, 3], strict=True))
+
+    normalized = coerce_uploaded(pd.DataFrame([values]))
+
+    assert normalized.loc[0, "monthly_usage"] == 10
+
+
 def test_coerce_uploaded_rejects_duplicate_aliases():
     frame = pd.DataFrame(
         {
             "Usage Rate": [10],
-            "usage_rate": [12],
+            "monthly_usage": [12],
             "Lead Time": [30],
             "Item Cost": [5],
             "Initial PNA": [1],
@@ -113,5 +146,5 @@ def test_parse_contents_returns_preview_card():
     assert getattr(preview, "className", "") == "preview-card"
     grid = preview.children.children[3]
     assert isinstance(grid, AgGrid)
-    assert grid.rowData[0]["usage_rate"] == 10
+    assert grid.rowData[0]["monthly_usage"] == 10
     assert grid.dashGridOptions["paginationPageSize"] == 10

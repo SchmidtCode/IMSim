@@ -412,7 +412,7 @@ def test_randomize_button_populates_manual_item_fields(dash_app):
     spec = _find_callback(
         dash_app,
         [
-            ("usage-rate-input", "value"),
+            ("monthly-usage-input", "value"),
             ("lead-time-input", "value"),
             ("item-cost-input", "value"),
             ("pna-input", "value"),

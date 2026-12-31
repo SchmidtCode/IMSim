@@ -141,7 +141,7 @@ def build_custom_order_rows(state: SimulationState) -> list[dict[str, int | floa
                 "on_hand": int(item.on_hand),
                 "on_order": int(item_on_order(item)),
                 "backorder": int(item.backorder),
-                "usage_rate": round(item.usage_rate),
+                "monthly_usage": round(item.monthly_usage),
                 "lead_time": round(item.lead_time),
                 "op": round(item.op),
                 "lp": round(item.lp),
@@ -189,7 +189,7 @@ def build_custom_order_grid(state: SimulationState) -> dag.AgGrid | dbc.Alert:
                 "maxWidth": 112,
                 "type": "numericColumn",
             },
-            {"field": "usage_rate", "headerName": "Usage", **compact_numeric_column},
+            {"field": "monthly_usage", "headerName": "Usage", **compact_numeric_column},
             {
                 "field": "lead_time",
                 "headerName": "Lead",
@@ -238,7 +238,7 @@ def build_inventory_rows(state: SimulationState) -> list[dict[str, float | int]]
         rows.append(
             {
                 "item": index,
-                "usage_rate": round(item.usage_rate, 2),
+                "monthly_usage": round(item.monthly_usage, 2),
                 "hits_per_month": round(item.hits_per_month, 2),
                 "item_cost": round(item.item_cost, 2),
                 "lead_time": round(item.lead_time, 2),
@@ -256,7 +256,7 @@ def build_inventory_rows(state: SimulationState) -> list[dict[str, float | int]]
                 "cp": round(item.cp, 2),
                 "surplus_line": round(item.surplus_line, 2),
                 "days_to_op": round(item.ats_days_from_op, 2),
-                "daily_usage": round(item.daily_usage_rate, 2),
+                "daily_usage": round(item.daily_usage_rate.daily(), 2),
             }
         )
     return rows
@@ -266,7 +266,7 @@ def build_inventory_table(state: SimulationState):
     level = active_level(state)
     column_config = {
         "item": ("item", "Item"),
-        "usage_rate": ("usage_rate", "Usage"),
+        "monthly_usage": ("monthly_usage", "Usage"),
         "hits_per_month": ("hits_per_month", "Hits"),
         "item_cost": ("item_cost", "Cost"),
         "lead_time": ("lead_time", "Lead Time"),
@@ -304,7 +304,7 @@ def build_inventory_table(state: SimulationState):
         "oq": {"minWidth": 96},
         "eoq": {"minWidth": 96},
         "soq": {"minWidth": 96},
-        "usage_rate": {"minWidth": 112},
+        "monthly_usage": {"minWidth": 112},
         "hits_per_month": {"minWidth": 96},
         "item_cost": {"minWidth": 96},
         "lead_time": {"minWidth": 120},

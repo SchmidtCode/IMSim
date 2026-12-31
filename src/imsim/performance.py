@@ -415,7 +415,7 @@ def compact_dashboard_snapshot(state: SimulationState, theme: str = "light") -> 
 def _compact_item_row(index: int, item) -> dict[str, float | int | bool]:
     return {
         "item": index,
-        "usage_rate": item.usage_rate,
+        "monthly_usage": item.monthly_usage,
         "hits_per_month": item.hits_per_month,
         "item_cost": item.item_cost,
         "lead_time": item.lead_time,

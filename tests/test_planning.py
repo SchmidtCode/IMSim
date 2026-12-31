@@ -1,23 +1,25 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from fractions import Fraction
 
 import pytest
 
-from imsim.models import GlobalSettings, SimulationState
+from imsim.models import GlobalSettings, SimulationState, UsageRate
 from imsim.services.asq import apply_asq_month_end
 from imsim.services.planning import (
     calculate_eoq,
+    calculate_lp,
+    calculate_op,
     calculate_oq,
     calculate_soq,
     calculate_surplus_line,
-    change_day_basis,
+    change_days_per_month,
     create_inventory_item,
     critical_point_qty,
-    daily_usage_from_monthly,
-    lead_time_demand,
+    daily_hit_rate,
+    planning_review_cycle_days,
     project_order_summary,
-    review_cycle_demand,
     round_to_pack,
     round_up_to_pack,
     safe_div,
@@ -40,7 +42,7 @@ def test_pack_rounding():
 
 def _csd_item(settings, *, usage=840, lead_time=14, safety=1.0, pna=0):
     return create_inventory_item(
-        usage_rate=usage,
+        monthly_usage=usage,
         lead_time=lead_time,
         item_cost=7,
         pna=pna,
@@ -92,53 +94,148 @@ def test_long_review_cycle_does_not_raise_order_quantity():
 
 
 def test_order_quantity_is_capped_at_a_year_of_usage():
-    assert calculate_oq(eoq=500, usage_rate=10) == 120
-    assert calculate_oq(eoq=100, usage_rate=10) == 100
+    assert calculate_oq(eoq=500, monthly_usage=10) == 120
+    assert calculate_oq(eoq=100, monthly_usage=10) == 100
 
 
-def test_day_basis_defaults_to_28():
+def test_days_per_month_defaults_to_28():
     settings = GlobalSettings()
 
-    assert settings.day_basis == 28.0
+    assert settings.days_per_month == 28.0
     assert settings.asq.period_days == 28
-    assert GlobalSettings.from_dict({}).day_basis == 28.0
+    assert GlobalSettings.from_dict({}).days_per_month == 28.0
     assert GlobalSettings.from_dict({}).asq.period_days == 28
 
 
-def test_day_basis_is_validated_when_settings_are_created():
-    assert GlobalSettings(day_basis=None).day_basis == 28.0
-    assert GlobalSettings(day_basis=0).day_basis == 1.0
-    assert GlobalSettings(day_basis=30).day_basis == 30.0
+def test_days_per_month_is_validated_when_settings_are_created():
+    assert GlobalSettings(days_per_month=None).days_per_month == 28.0
+    assert GlobalSettings(days_per_month=0).days_per_month == 1.0
+    assert GlobalSettings(days_per_month=30).days_per_month == 30.0
 
 
-def test_saved_session_keeps_its_day_basis_and_ignores_retired_overrides():
-    saved = asdict(GlobalSettings(day_basis=30))
+def test_saved_session_keeps_its_days_per_month_and_ignores_retired_overrides():
+    saved = asdict(GlobalSettings(days_per_month=30))
     saved["lead_time_day_basis_override"] = 20
     saved["asq"]["day_basis_override"] = 20
 
     loaded = GlobalSettings.from_dict(saved)
 
-    assert loaded.day_basis == 30.0
+    assert loaded.days_per_month == 30.0
     assert "lead_time_day_basis_override" not in asdict(loaded)
 
 
-def test_day_basis_helpers_use_the_basis_they_are_given():
-    assert daily_usage_from_monthly(56, 28) == 2
-    assert lead_time_demand(56, 14, 28) == 28
-    assert review_cycle_demand(56, 14, 28) == 28
-    assert safety_stock_qty(56, 14, 0.5, 28) == 14
-    assert critical_point_qty(56, 14, 28) == 28
+def test_usage_rate_converts_monthly_usage_once():
+    rate = UsageRate.from_monthly_usage(56, 28)
+
+    assert rate == UsageRate.from_daily_usage(2)
+    assert rate.daily() == 2
+    assert rate.usage(14) == 28
+    assert rate.usage(2.5) == 5  # lead times aren't always whole days
+    assert rate.usage(28) == 56  # back to monthly
 
 
-def test_changing_the_day_basis_updates_every_order_control():
-    state = SimulationState(global_settings=GlobalSettings(day_basis=30))
+def test_usage_rate_quantities():
+    rate = UsageRate.from_daily_usage(2)
+
+    assert safety_stock_qty(rate, 14, 0.5) == 14
+    assert critical_point_qty(rate, 14) == 28
+
+
+def test_item_exactly_on_its_line_point_is_ordered():
+    item = create_inventory_item(
+        monthly_usage=34,
+        lead_time=42,
+        item_cost=100,
+        pna=119,
+        safety_allowance=1.0,
+        standard_pack=1,
+        global_settings=GlobalSettings(),
+        hits_per_month=5,
+    )
+
+    assert (item.op, item.lp) == (102, 119)
+    assert item.soq == 20
+
+
+@pytest.mark.parametrize("days_per_month", [28, 30])
+def test_whole_number_thresholds_are_exact(days_per_month):
+    settings = GlobalSettings(days_per_month=days_per_month)
+    checked = 0
+    for usage in range(1, 101):
+        rate = UsageRate.from_monthly_usage(usage, days_per_month)
+        for lead_time in range(1, 91):
+            for safety_pct in (0, 25, 50, 100):
+                exact_op = Fraction(usage * lead_time, days_per_month) * (
+                    1 + Fraction(safety_pct, 100)
+                )
+                cycle_months = Fraction(round(14 / days_per_month * 100), 100)
+                exact_lp = exact_op + usage * cycle_months
+                op = calculate_op(rate, lead_time, safety_pct / 100)
+                if exact_op.denominator == 1:
+                    assert op == exact_op, (usage, lead_time, safety_pct)
+                    checked += 1
+                if exact_lp.denominator == 1:
+                    assert calculate_lp(rate, settings, op) == exact_lp, (usage, lead_time)
+                    checked += 1
+    assert checked > 1000
+
+
+def test_pack_rounding_ignores_float_error():
+    assert round_up_to_pack(29.000000000000004, 1) == 29
+    assert round_up_to_pack(29.001, 1) == 30
+
+
+def test_daily_hit_rate_uses_days_per_month():
+    assert daily_hit_rate(14, 28) == 0.5
+
+
+def test_review_cycle_is_rounded_to_hundredths_of_a_month():
+    # CSD treats 10 / 28 as 0.36 of a month. 840 a month for that long is 302.4.
+    days = planning_review_cycle_days(GlobalSettings(review_cycle_days=10))
+
+    assert days == pytest.approx(10.08)
+    assert UsageRate.from_monthly_usage(840, 28).usage(days) == pytest.approx(302.4)
+    assert planning_review_cycle_days(GlobalSettings(review_cycle_days=14)) == 14
+
+
+def test_saved_session_rebuilds_the_rate_from_monthly_usage():
+    state = SimulationState(global_settings=GlobalSettings(days_per_month=30))
+    state.items.append(_csd_item(state.global_settings))
+    saved = state.to_dict()
+    assert "daily_usage_rate" not in saved["items"][0]
+
+    item = SimulationState.from_dict(saved).items[0]
+
+    assert item.monthly_usage == 840
+    assert item.daily_usage_rate == UsageRate.from_monthly_usage(840, 30)
+
+
+def test_session_saved_by_v1_2_2_keeps_its_usage_and_days_per_month():
+    state = SimulationState(global_settings=GlobalSettings(days_per_month=30))
+    state.items.append(_csd_item(state.global_settings))
+    saved = state.to_dict()
+    saved["global_settings"]["day_basis"] = saved["global_settings"].pop("days_per_month")
+    saved["items"][0]["usage_rate"] = saved["items"][0].pop("monthly_usage")
+    saved["items"][0]["daily_usage_rate"] = 28.0
+
+    loaded = SimulationState.from_dict(saved)
+
+    assert loaded.global_settings.days_per_month == 30
+    assert loaded.items[0].monthly_usage == 840
+    assert loaded.items[0].daily_usage_rate == UsageRate.from_monthly_usage(840, 30)
+
+
+def test_changing_days_per_month_updates_every_order_control():
+    state = SimulationState(global_settings=GlobalSettings(days_per_month=30))
     item = _csd_item(state.global_settings)
     state.items.append(item)
 
-    change_day_basis(state, 28)
+    change_days_per_month(state, 28)
     update_settings_related_values(item, state.global_settings)
 
     expected = _csd_item(GlobalSettings())
+    assert item.monthly_usage == 840
+    assert item.daily_usage_rate == expected.daily_usage_rate
     assert (item.op, item.lp, item.cp, item.op_base_raw) == (
         expected.op,
         expected.lp,
@@ -147,18 +244,18 @@ def test_changing_the_day_basis_updates_every_order_control():
     )
 
 
-def test_keeping_the_day_basis_leaves_an_asq_raised_op_alone():
+def test_keeping_days_per_month_leaves_an_asq_raised_op_alone():
     state = SimulationState()
     item = _csd_item(state.global_settings)
     item.op = 5000.0
     state.items.append(item)
 
-    change_day_basis(state, 28)
+    change_days_per_month(state, 28)
 
     assert item.op == 5000.0
 
 
-def test_asq_base_op_uses_the_session_day_basis():
+def test_asq_base_op_uses_the_session_days_per_month():
     state = SimulationState()
     item = _csd_item(state.global_settings, usage=56, safety=0.0, pna=10)
     state.items.append(item)
@@ -173,7 +270,7 @@ def test_asq_base_op_uses_the_session_day_basis():
 def test_soq_and_pna_are_computed_for_new_item():
     settings = GlobalSettings(review_cycle_days=14, replenishment_cost=8, carrying_cost_rate=0.18)
     item = create_inventory_item(
-        usage_rate=30,
+        monthly_usage=30,
         lead_time=30,
         item_cost=20,
         pna=5,
@@ -191,7 +288,7 @@ def test_soq_and_pna_are_computed_for_new_item():
 def test_review_cycle_override_recalculates_lp_but_not_order_quantity():
     settings = GlobalSettings(review_cycle_days=7, replenishment_cost=1, carrying_cost_rate=0.18)
     item = create_inventory_item(
-        usage_rate=60,
+        monthly_usage=60,
         lead_time=14,
         item_cost=20,
         pna=40,
@@ -214,7 +311,7 @@ def test_review_cycle_override_recalculates_lp_but_not_order_quantity():
 def test_project_order_summary_previews_without_changing_the_session():
     settings = GlobalSettings(review_cycle_days=7)
     item = create_inventory_item(
-        usage_rate=60,
+        monthly_usage=60,
         lead_time=14,
         item_cost=20,
         pna=40,
@@ -243,7 +340,7 @@ def test_surplus_line_uses_oq_not_eoq():
 def test_soq_branch_logic_is_unchanged():
     settings = GlobalSettings(review_cycle_days=14, replenishment_cost=8, carrying_cost_rate=0.18)
     item = create_inventory_item(
-        usage_rate=30,
+        monthly_usage=30,
         lead_time=30,
         item_cost=20,
         pna=5,
@@ -270,7 +367,7 @@ def test_asq_month_end_can_raise_op():
     state = SimulationState()
     state.items.append(
         create_inventory_item(
-            usage_rate=40,
+            monthly_usage=40,
             lead_time=30,
             item_cost=100,
             pna=10,
@@ -293,7 +390,7 @@ def test_asq_month_end_can_raise_op():
 def test_tick_state_updates_inventory_and_cost_buckets(monkeypatch):
     state = SimulationState()
     item = create_inventory_item(
-        usage_rate=30,
+        monthly_usage=30,
         lead_time=10,
         item_cost=50,
         pna=10,

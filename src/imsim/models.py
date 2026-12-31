@@ -15,15 +15,40 @@ def _bool(value: Any) -> bool:
 
 # CSD plans with 28-day months: checked against OP, safety stock, CP, LP, days of
 # supply and ASQ (#101).
-DEFAULT_DAY_BASIS = 28.0
+DEFAULT_DAYS_PER_MONTH = 28.0
 RESULT_TONES = ("success", "warning", "info")
 
 
-def _day_basis(value: Any) -> float:
+def _valid_days_per_month(value: Any) -> float:
     """Days per month, at least 1. A missing value falls back to the default."""
     if value in (None, ""):
-        return DEFAULT_DAY_BASIS
+        return DEFAULT_DAYS_PER_MONTH
     return max(1.0, float(value))
+
+
+@dataclass(frozen=True, slots=True)
+class UsageRate:
+    """How fast an item sells, stored as units per day.
+
+    Create one with ``from_monthly_usage`` or ``from_daily_usage`` so the days per
+    month is applied in one place. Calculations then only multiply by days.
+    """
+
+    units_per_day: float = 0.0
+
+    @classmethod
+    def from_monthly_usage(cls, usage: float, days_per_month: float) -> UsageRate:
+        return cls(usage / days_per_month)
+
+    @classmethod
+    def from_daily_usage(cls, daily_usage: float) -> UsageRate:
+        return cls(daily_usage)
+
+    def daily(self) -> float:
+        return self.units_per_day
+
+    def usage(self, days: float) -> float:
+        return self.units_per_day * days
 
 
 @dataclass(slots=True)
@@ -51,7 +76,7 @@ class GlobalSettings:
     review_cycle_days: int = 14
     review_cycle_override_days: int | None = None
     # Days per month used to turn monthly usage into daily amounts.
-    day_basis: float = DEFAULT_DAY_BASIS
+    days_per_month: float = DEFAULT_DAYS_PER_MONTH
     replenishment_cost: float = 8.0  # "R-Cost" in the UI: cost to place one order
     carrying_cost_rate: float = 0.18  # "K-Cost %" in the UI: annual holding cost rate
     stockout_penalty: float = 5.0
@@ -62,7 +87,7 @@ class GlobalSettings:
     asq: AsqSettings = field(default_factory=AsqSettings)
 
     def __post_init__(self) -> None:
-        self.day_basis = _day_basis(self.day_basis)
+        self.days_per_month = _valid_days_per_month(self.days_per_month)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> GlobalSettings:
@@ -71,7 +96,10 @@ class GlobalSettings:
         return cls(
             review_cycle_days=int(data.get("review_cycle_days", 14)),
             review_cycle_override_days=(None if override in (None, "") else max(1, int(override))),
-            day_basis=data.get("day_basis", DEFAULT_DAY_BASIS),
+            # v1.2.2 and earlier saved this as day_basis.
+            days_per_month=data.get(
+                "days_per_month", data.get("day_basis", DEFAULT_DAYS_PER_MONTH)
+            ),
             replenishment_cost=float(data.get("replenishment_cost", 8.0)),
             carrying_cost_rate=float(data.get("carrying_cost_rate", 0.18)),
             stockout_penalty=float(data.get("stockout_penalty", 5.0)),
@@ -244,13 +272,14 @@ def log_exception(
 
 @dataclass(slots=True)
 class InventoryItem:
-    usage_rate: float
+    monthly_usage: float  # What people enter and upload. CSD calls it the usage rate.
     lead_time: float
     item_cost: float
     safety_allowance: float
     standard_pack: float
     hits_per_month: float
-    daily_usage_rate: float = 0.0
+    # Built from monthly_usage and the session's days per month. Not saved.
+    daily_usage_rate: UsageRate = field(default_factory=UsageRate)
     op: float = 0.0
     lp: float = 0.0
     eoq: float = 0.0
@@ -277,19 +306,21 @@ class InventoryItem:
     ats_days_to_stockout: float = 0.0
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> InventoryItem:
+    def from_dict(cls, data: dict[str, Any], days_per_month: float) -> InventoryItem:
+        # v1.2.2 and earlier saved this as usage_rate.
+        monthly_usage = float(data.get("monthly_usage", data.get("usage_rate", 0.0)))
         safety_allowance = data.get(
             "safety_allowance",
             float(data.get("safety_allowance_pct", 0.0)) / 100.0,
         )
         return cls(
-            usage_rate=float(data.get("usage_rate", 0.0)),
+            monthly_usage=monthly_usage,
             lead_time=float(data.get("lead_time", data.get("lead_time_days", 0.0))),
             item_cost=float(data.get("item_cost", 0.0)),
             safety_allowance=float(safety_allowance),
             standard_pack=max(1.0, float(data.get("standard_pack", 1.0))),
             hits_per_month=max(0.01, float(data.get("hits_per_month", 1.0))),
-            daily_usage_rate=float(data.get("daily_usage_rate", 0.0)),
+            daily_usage_rate=UsageRate.from_monthly_usage(monthly_usage, days_per_month),
             op=float(data.get("op", 0.0)),
             lp=float(data.get("lp", 0.0)),
             eoq=float(data.get("eoq", 0.0)),
@@ -318,6 +349,7 @@ class InventoryItem:
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
+        del data["daily_usage_rate"]
         data["pipeline"] = [receipt.to_dict() for receipt in self.pipeline]
         data["lead_time_days"] = self.lead_time
         data["safety_allowance_pct"] = self.safety_allowance * 100.0
@@ -488,10 +520,14 @@ class SimulationState:
     @classmethod
     def from_dict(cls, data: dict[str, Any] | None) -> SimulationState:
         data = deepcopy(data or {})
+        global_settings = GlobalSettings.from_dict(data.get("global_settings"))
         return cls(
             revision=max(0, int(data.get("revision", 0))),
-            global_settings=GlobalSettings.from_dict(data.get("global_settings")),
-            items=[InventoryItem.from_dict(item) for item in data.get("items", [])],
+            global_settings=global_settings,
+            items=[
+                InventoryItem.from_dict(item, global_settings.days_per_month)
+                for item in data.get("items", [])
+            ],
             day=int(data.get("day", 1)),
             is_initialized=_bool(data.get("is_initialized", False)),
             service_today=ServiceMetrics.from_dict(data.get("service_today")),

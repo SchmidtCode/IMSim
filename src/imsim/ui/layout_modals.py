@@ -14,7 +14,7 @@ from .grids import CUSTOM_ORDER_ROW_ID, PO_ROW_ID
 from .primitives import action_button, modal_actions, number_field, shell_card, work_modal
 
 _MANUAL_ITEM_FIELDS = (
-    ("Usage Rate", "usage-rate-input", {"min_value": 1}),
+    ("Monthly Usage", "monthly-usage-input", {"min_value": 1}),
     ("Lead Time", "lead-time-input", {"min_value": 1}),
     ("Item Cost", "item-cost-input", {"min_value": 0.01, "step": 0.01}),
     ("Initial PNA", "pna-input", {"min_value": 0, "step": 1}),

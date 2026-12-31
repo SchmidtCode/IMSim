@@ -10,6 +10,16 @@
 - Lesson 18 uses the default R-Cost and a new near-line item, so the 11-day bridge still
   decides whether the buy clears its $7,500 target.
 - Changing Days per month in Global Parameters now recalculates OP as well.
+- Usage conversions go through one `UsageRate` class that stores units per day (#103). Monthly
+  usage is still what sessions save.
+- Usage per month is called "Monthly Usage" in the Add Item form, the upload headers and the example
+  files, which now share the same headers. Files with the earlier headers still import.
+
+## Fixed
+
+- `examples/Example.xlsx` imports. Its usage header was not recognized before.
+- An item exactly on its LP is ordered, and orders no longer gain an extra unit or pack from
+  floating-point error. In lesson 11, one item becomes due a day earlier.
 
 ## Removed
 
@@ -17,5 +27,7 @@
 
 ## Upgrading
 
+- Saved sessions keep their usage and days per month. Going back to an earlier version afterward
+  doesn't: it reads usage as zero from sessions saved by this release.
 - Sessions saved before this release keep 30 days per month. Restart the lesson, reset the
   session, or set Days per month to 28 in Global Parameters.

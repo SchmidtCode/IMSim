@@ -95,7 +95,7 @@ def test_tick_state_uses_deterministic_training_demand():
     state = build_level_state("level-1")
     item = state.items[0]
     opening_on_hand = item.on_hand
-    daily_usage = item.usage_rate / state.global_settings.day_basis
+    daily_usage = item.monthly_usage / state.global_settings.days_per_month
     state.is_initialized = True
 
     summary = tick_state(state)
@@ -912,7 +912,7 @@ def test_emergency_bridge_lesson_tracks_temporary_review_cycle_workflow():
 def test_first_lesson_drains_whole_units():
     item = build_level_state("level-1").items[0]
 
-    assert item.daily_usage_rate == 2.0
+    assert item.daily_usage_rate.daily() == 2.0
 
 
 def test_emergency_bridge_target_uses_smallest_review_cycle_that_clears_target():
