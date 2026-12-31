@@ -8,7 +8,7 @@ from dash import ctx as dash_ctx
 from dash.exceptions import PreventUpdate
 
 from ..models import GlobalSettings, UsageRate
-from ..services.asq import apply_asq_month_end
+from ..services.asq import apply_asq
 from ..services.planning import (
     calculate_op,
     change_days_per_month,
@@ -408,10 +408,10 @@ def register_inventory_callbacks(ctx: CallbackRegistrarContext) -> None:
             )
         if not state.items:
             return dash.no_update, dbc.Alert("No items to adjust.", color="secondary")
-        summary = apply_asq_month_end(state)
+        changed = apply_asq(state)
         ctx.persist_state(session_id, state)
         return ctx.next_session_revision(session_revision), dbc.Alert(
-            f"ASQ applied on {summary['changed']} item(s).",
+            f"ASQ changed the order point of {changed} item(s).",
             color="info",
             duration=4000,
         )

@@ -74,6 +74,7 @@ FULL_SIMULATOR_COLUMNS = (
     "monthly_usage",
     "lead_time",
     "op",
+    "op_base_raw",
     "lp",
     "oq",
     "pna",

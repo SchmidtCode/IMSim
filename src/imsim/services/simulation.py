@@ -181,7 +181,7 @@ def tick_state(state: SimulationState) -> dict[str, int]:
 
     asq_changed = 0
     if state.day % max(1, state.global_settings.asq.period_days) == 0:
-        asq_changed = apply_asq_month_end(state)["changed"]
+        asq_changed = apply_asq_month_end(state)
     lesson_completed = 0
     evaluation = evaluate_active_lesson(state)
     if evaluation is not None and evaluation.completed:

@@ -80,7 +80,7 @@ def _inventory_table_update(state, triggered_id):
 def advance_days(state, days: int) -> int:
     """Tick ``days`` simulated days, stopping early when a lesson ends.
 
-    Returns how many items ASQ month-end changed along the way.
+    Returns how many order points ASQ month-end changed along the way.
     """
     asq_changed = 0
     for _ in range(days):
@@ -278,7 +278,7 @@ def register_simulation_callbacks(ctx: CallbackRegistrarContext) -> None:
         feedback = dash.no_update
         if asq_changed:
             feedback = dbc.Alert(
-                f"ASQ month-end applied on {asq_changed} item(s).",
+                f"ASQ month-end changed the order point of {asq_changed} item(s).",
                 color="info",
                 duration=4000,
             )

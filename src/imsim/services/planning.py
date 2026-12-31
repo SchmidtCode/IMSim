@@ -4,7 +4,7 @@ import math
 from dataclasses import asdict
 from typing import NamedTuple
 
-from ..models import GlobalSettings, InventoryItem, SimulationState, UsageRate
+from ..models import AsqSettings, GlobalSettings, InventoryItem, SimulationState, UsageRate
 
 
 def safe_div(numerator: float, denominator: float) -> float:
@@ -58,6 +58,37 @@ def calculate_op(
 ) -> float:
     safety_stock = safety_stock_qty(daily_usage_rate, lead_time_days, safety_allowance)
     return drop_float_error(daily_usage_rate.usage(lead_time_days) + safety_stock)
+
+
+def asq_can_raise_op(item: InventoryItem, asq_settings: AsqSettings) -> bool:
+    """True when ASQ is on, has enough hits, and is higher than the raw OP."""
+    return (
+        asq_settings.enabled
+        and item.asq_last_hits >= max(1, asq_settings.min_hits)
+        and item.asq_last_value > item.op_base_raw
+    )
+
+
+def asq_raise_value(item: InventoryItem) -> float:
+    """What raising OP to ASQ would add to inventory, in dollars."""
+    return (item.asq_last_value - item.op_base_raw) * item.item_cost
+
+
+def asq_exceeds_max_diff(item: InventoryItem, asq_settings: AsqSettings) -> bool:
+    """True when the raise costs more than Max $ Diff. Zero means no limit."""
+    return 0 < asq_settings.max_amount_diff < asq_raise_value(item)
+
+
+def update_order_point(item: InventoryItem, asq_settings: AsqSettings) -> None:
+    """Recalculate the raw OP, then use ASQ only if it is higher and within the limits.
+
+    Starting from the raw OP each time lets an earlier ASQ increase go away again.
+    """
+    item.op_base_raw = calculate_op(item.daily_usage_rate, item.lead_time, item.safety_allowance)
+    if asq_can_raise_op(item, asq_settings) and not asq_exceeds_max_diff(item, asq_settings):
+        item.op = float(round(item.asq_last_value, 3))
+    else:
+        item.op = item.op_base_raw
 
 
 def calculate_lp(daily_usage_rate: UsageRate, global_settings: GlobalSettings, op: float) -> float:
@@ -201,6 +232,7 @@ def update_global_settings(
 def update_settings_related_values(
     item: InventoryItem, global_settings: GlobalSettings
 ) -> InventoryItem:
+    update_order_point(item, global_settings.asq)
     item.lp = calculate_lp(item.daily_usage_rate, global_settings, item.op)
     item.eoq = calculate_eoq(item.monthly_usage, item.item_cost, global_settings)
     item.oq = calculate_oq(item.eoq, item.monthly_usage)
@@ -208,7 +240,7 @@ def update_settings_related_values(
 
 
 def change_days_per_month(state: SimulationState, days_per_month: float) -> None:
-    """Set the days per month. Monthly usage stays; daily rates and OP are recalculated."""
+    """Set the days per month. Monthly usage stays; daily rates and order controls follow."""
     if days_per_month == state.global_settings.days_per_month:
         return
     state.global_settings.days_per_month = float(days_per_month)
@@ -216,8 +248,7 @@ def change_days_per_month(state: SimulationState, days_per_month: float) -> None
         item.daily_usage_rate = UsageRate.from_monthly_usage(
             item.monthly_usage, state.global_settings.days_per_month
         )
-        item.op = calculate_op(item.daily_usage_rate, item.lead_time, item.safety_allowance)
-        item.op_base_raw = item.op
+        update_settings_related_values(item, state.global_settings)
 
 
 class ProjectedOrderSummary(NamedTuple):

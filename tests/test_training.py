@@ -240,6 +240,8 @@ def test_workspace_variants_drive_figure_and_grid_sizes():
     assert certification_grid.style["height"] == "auto"
     assert certification_grid.dashGridOptions["domLayout"] == "autoHeight"
     assert certification_grid.columnDefs[-1]["field"] == "soq"
+    certification_fields = [column["field"] for column in certification_grid.columnDefs]
+    assert certification_fields.index("op_base_raw") == certification_fields.index("op") + 1
     assert certification_grid.columnDefs[-1]["minWidth"] == 96
     assert certification_figure.layout.height == 360
     assert isinstance(simulator_grid, AgGrid)

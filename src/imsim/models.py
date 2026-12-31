@@ -16,6 +16,8 @@ def _bool(value: Any) -> bool:
 # CSD plans with 28-day months: checked against OP, safety stock, CP, LP, days of
 # supply and ASQ (#101).
 DEFAULT_DAYS_PER_MONTH = 28.0
+# CSD averages ASQ over a product's usage months, six for every product checked (#117).
+ASQ_USAGE_MONTHS = 6
 RESULT_TONES = ("success", "warning", "info")
 
 
@@ -271,6 +273,18 @@ def log_exception(
 
 
 @dataclass(slots=True)
+class MonthlySales:
+    """One item's order lines (hits) and units sold (usage) in a month."""
+
+    hits: int = 0
+    usage: float = 0.0
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> MonthlySales:
+        return cls(hits=int(data.get("hits", 0)), usage=float(data.get("usage", 0.0)))
+
+
+@dataclass(slots=True)
 class InventoryItem:
     monthly_usage: float  # What people enter and upload. CSD calls it the usage rate.
     lead_time: float
@@ -290,11 +304,15 @@ class InventoryItem:
     pipeline: list[Receipt] = field(default_factory=list)
     backorder: float = 0.0
     stockout_today: bool = False
+    # Sales in the current month, and in completed months from oldest to newest.
     asq_hits_period: int = 0
     asq_usage_period: float = 0.0
+    asq_history: list[MonthlySales] = field(default_factory=list)
+    # The latest ASQ and the hits behind it. Settings changes reuse them.
     asq_last_value: float = 0.0
+    asq_last_hits: int = 0
     asq_last_applied_day: int = 0
-    op_base_raw: float = 0.0
+    op_base_raw: float = 0.0  # OP before ASQ, "Raw OP" in the UI
     pna: float = 0.0
     pna_days: float = 0.0
     pna_days_from_op: float = 0.0
@@ -333,7 +351,9 @@ class InventoryItem:
             stockout_today=_bool(data.get("stockout_today", False)),
             asq_hits_period=int(data.get("asq_hits_period", 0)),
             asq_usage_period=float(data.get("asq_usage_period", 0.0)),
+            asq_history=[MonthlySales.from_dict(month) for month in data.get("asq_history", [])],
             asq_last_value=float(data.get("asq_last_value", 0.0)),
+            asq_last_hits=int(data.get("asq_last_hits", 0)),
             asq_last_applied_day=int(data.get("asq_last_applied_day", 0)),
             op_base_raw=float(data.get("op_base_raw", data.get("op", 0.0))),
             pna=float(data.get("pna", 0.0)),
