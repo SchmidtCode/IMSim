@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from .services.maintenance_state import shutdown_notice_seconds
+
 
 def _strip_wrapping_quotes(value: str) -> str:
     if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
@@ -62,6 +64,17 @@ class IMSimConfig:
     port: int
     debug: bool
     max_upload_bytes: int = 5 * 1024 * 1024
+    # Set by imsim.serve, so every worker sees the same maintenance state.
+    maintenance_file: Path | None = None
+    shutdown_notice_seconds: int = 0
+
+    @property
+    def maintenance_enabled(self) -> bool:
+        return bool(
+            self.admin_token
+            or self.allow_dev_shutdown
+            or (self.maintenance_file and self.shutdown_notice_seconds)
+        )
 
     @classmethod
     def from_env(cls) -> IMSimConfig:
@@ -75,6 +88,7 @@ class IMSimConfig:
             os.environ.get("IMSIM_DATA_DIR") or (repo_root / "var" / "sessions")
         ).expanduser()
         database_url = os.environ.get("IMSIM_DATABASE_URL") or os.environ.get("DATABASE_URL")
+        maintenance_file = os.environ.get("IMSIM_MAINTENANCE_FILE")
         return cls(
             repo_root=repo_root,
             assets_dir=assets_dir,
@@ -92,4 +106,6 @@ class IMSimConfig:
                 1024,
                 int(os.environ.get("IMSIM_MAX_UPLOAD_BYTES", str(5 * 1024 * 1024))),
             ),
+            maintenance_file=Path(maintenance_file) if maintenance_file else None,
+            shutdown_notice_seconds=shutdown_notice_seconds(),
         )

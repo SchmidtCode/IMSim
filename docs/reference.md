@@ -10,6 +10,7 @@
 | `IMSIM_GUNICORN_WORKERS` | Optional Gunicorn worker count for container deploys. Defaults to `4` with a database URL, otherwise `1`. |
 | `IMSIM_GUNICORN_THREADS` | Optional Gunicorn thread count. Defaults to `2` with a database URL, otherwise `1`. |
 | `IMSIM_GUNICORN_TIMEOUT` | Optional Gunicorn request timeout in seconds. Defaults to `120`. |
+| `IMSIM_SHUTDOWN_NOTICE_SECONDS` | How long the container warns users before it stops. Defaults to `0` (stop right away); the Compose files set `60`. See [Update notice](deployment.md#update-notice). |
 | `IMSIM_ADMIN_TOKEN` | Optional bearer or `X-IMSIM-ADMIN-TOKEN` value for maintenance endpoints. |
 | `IMSIM_CHEAT_UNLOCK_PASSWORD` | Academy unlock phrase. Defaults to `spreadsheets rule` if unset. |
 | `ALLOW_DEV_SHUTDOWN` | Enables the `/shutdown` endpoint for local development. |
@@ -63,5 +64,8 @@ Endpoints:
 - `POST /api/admin/cancel_shutdown`
 - `GET /api/admin/shutdown_status`
 
-During the final minute, running sessions are paused and the UI is locked. Session data is
-persisted before shutdown handling.
+During the final minute, the UI is locked. Running sessions are paused when the countdown ends. In
+the container, every Gunicorn worker shares the schedule, so all users see the same countdown.
+
+Stopping the container shows a separate notice on its own, without calling this API. See
+[Update notice](deployment.md#update-notice).

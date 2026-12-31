@@ -1426,6 +1426,19 @@ body {
   background: var(--imsim-maintenance-bg);
 }
 
+/* The update notice stays in view above the page and any open dialog. */
+.maintenance-card.maintenance-card-restart {
+  position: fixed;
+  z-index: 1100;
+  top: var(--imsim-space-panel-gap);
+  left: 50%;
+  width: min(34rem, calc(100vw - 2 * var(--imsim-space-panel-gap)));
+  margin: 0;
+  background: var(--imsim-surface-strong);
+  box-shadow: var(--imsim-shadow-float);
+  transform: translateX(-50%);
+}
+
 .card,
 .btn,
 .form-control,

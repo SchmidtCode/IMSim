@@ -9,7 +9,48 @@ from dash import Input, Output, State, html
 from dash.exceptions import PreventUpdate
 
 from ..services.maintenance import MAINTENANCE_POLL_ACTIVE_MS, MAINTENANCE_POLL_IDLE_MS
+from ..services.maintenance_state import MaintenanceState
 from .common import CallbackRegistrarContext
+
+
+def _restart_notice(state: MaintenanceState) -> html.Div:
+    return html.Div(
+        dbc.Card(
+            dbc.CardBody(
+                [
+                    html.Strong(state.message),
+                    html.Div(
+                        "Your progress is saved. This page reloads when IMSim is back.",
+                        className="small text-muted",
+                    ),
+                ]
+            ),
+            className="maintenance-card maintenance-card-restart",
+        ),
+        role="status",
+    )
+
+
+def _shutdown_notice(state: MaintenanceState, remaining: float) -> dbc.Card:
+    mins = int(remaining // 60)
+    secs = int(remaining % 60)
+    return dbc.Card(
+        dbc.CardBody(
+            [
+                html.Div(
+                    [
+                        html.Strong(state.message),
+                        html.Span(f" shutting down in {mins:02d}:{secs:02d}", className="ms-2"),
+                    ]
+                ),
+                html.Small(
+                    "Sessions are auto-saved and simulation pauses in the final minute.",
+                    className="text-muted",
+                ),
+            ]
+        ),
+        className="maintenance-card",
+    )
 
 
 def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
@@ -146,6 +187,7 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
             Output("start-button", "className", allow_duplicate=True),
             Output("start-button", "disabled", allow_duplicate=True),
             Output("shutdown-poll", "interval"),
+            Output("maintenance-locked", "data"),
         ],
         Input("shutdown-poll", "n_intervals"),
         State("shutdown-poll", "interval"),
@@ -164,28 +206,11 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
                 dash.no_update,
                 dash.no_update,
                 interval_update,
+                False,
             )
         remaining = max(0.0, state.at - time.time())
-        mins = int(remaining // 60)
-        secs = int(remaining % 60)
-        banner = dbc.Card(
-            dbc.CardBody(
-                [
-                    html.Div(
-                        [
-                            html.Strong(state.message),
-                            html.Span(f" shutting down in {mins:02d}:{secs:02d}", className="ms-2"),
-                        ]
-                    ),
-                    html.Small(
-                        "Sessions are auto-saved and simulation pauses in the final minute.",
-                        className="text-muted",
-                    ),
-                ]
-            ),
-            className="maintenance-card",
-        )
-        if remaining <= 60:
+        banner = _restart_notice(state) if state.restarting else _shutdown_notice(state, remaining)
+        if state.restarting or remaining <= 60:
             return (
                 banner,
                 "Status: Paused (maintenance)",
@@ -194,6 +219,7 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
                 ctx.button_class("secondary", "button-pill"),
                 True,
                 interval_update,
+                True,
             )
         return (
             banner,
@@ -203,4 +229,23 @@ def register_maintenance_callbacks(ctx: CallbackRegistrarContext) -> None:
             dash.no_update,
             dash.no_update,
             interval_update,
+            dash.no_update,
         )
+
+    # When a lock ends, reload: that unlocks the page and, after an update, loads the
+    # new version. Requests fail while the server is down, so this waits until it's back.
+    app.clientside_callback(
+        """
+        function (locked) {
+            if (locked) {
+                window.imsimMaintenanceLocked = true;
+            } else if (window.imsimMaintenanceLocked) {
+                window.imsimMaintenanceLocked = false;
+                window.location.reload();
+            }
+            return window.dash_clientside.no_update;
+        }
+        """,
+        Output("maintenance-reload-sink", "data"),
+        Input("maintenance-locked", "data"),
+    )

@@ -18,6 +18,8 @@ services:
     image: ${IMSIM_IMAGE:-ghcr.io/schmidtcode/imsim:latest}
     restart: unless-stopped
     init: true
+    # Must be longer than IMSIM_SHUTDOWN_NOTICE_SECONDS plus 30 seconds for Gunicorn to stop.
+    stop_grace_period: 120s
     env_file:
       - .env
     depends_on:
@@ -29,6 +31,7 @@ services:
       IMSIM_DATABASE_URL: postgresql+psycopg://${IMSIM_POSTGRES_USER:-imsim}:${IMSIM_POSTGRES_PASSWORD:-imsim}@db:5432/${IMSIM_POSTGRES_DB:-imsim}
       IMSIM_GUNICORN_WORKERS: 4
       IMSIM_GUNICORN_THREADS: 2
+      IMSIM_SHUTDOWN_NOTICE_SECONDS: ${IMSIM_SHUTDOWN_NOTICE_SECONDS:-60}
     security_opt:
       - no-new-privileges:true
     cap_drop:

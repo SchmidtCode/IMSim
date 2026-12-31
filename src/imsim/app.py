@@ -14,6 +14,7 @@ from .callbacks import register_callbacks
 from .config import IMSimConfig
 from .repository import InvalidSessionIdError, SessionConflictError, create_session_repository
 from .services.maintenance import MaintenanceController
+from .services.maintenance_state import MaintenanceStore
 from .ui.layout import build_layout
 
 GOOGLE_FONTS_URL = (
@@ -72,7 +73,9 @@ def create_app(config: IMSimConfig | None = None) -> dash.Dash:
     server.config["MAX_CONTENT_LENGTH"] = max(config.max_upload_bytes * 2, 1024 * 1024)
     server.config["IMSIM_MAX_UPLOAD_BYTES"] = config.max_upload_bytes
     repository = create_session_repository(config)
-    maintenance = MaintenanceController(repository, config.allow_dev_shutdown)
+    maintenance = MaintenanceController(
+        repository, config.allow_dev_shutdown, MaintenanceStore(config.maintenance_file)
+    )
     maintenance.start_watchdog_once()
 
     app = dash.Dash(

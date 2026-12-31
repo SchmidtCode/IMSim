@@ -65,6 +65,39 @@ docker compose up -d
 The Compose stack still provides the bundled PostgreSQL service and injects
 `IMSIM_DATABASE_URL` for the containerized app.
 
+### Update notice
+
+When the app container is stopped or replaced, it warns connected users before it goes away. This
+works with `docker compose up -d`, `docker compose stop app`, and tools that redeploy the stack for
+you, because it only needs the normal stop signal.
+
+1. Running simulations pause and are saved.
+2. Within about 15 seconds, open pages show "IMSim is updating and should be back in about a
+   minute." and lock the Start button.
+3. After 60 seconds, the app stops.
+4. When the new container is up, open pages reload.
+
+So each update takes about a minute longer. The Compose files turn this on with two settings:
+
+- `IMSIM_SHUTDOWN_NOTICE_SECONDS` is how long to warn users. Set it to `0` in `.env` to stop right
+  away. Use at least 20, so every open page has time to show the notice.
+- `stop_grace_period` is how long Docker waits before it kills the container. Keep it at least 30
+  seconds longer than the notice.
+
+If you have an older `docker-compose.yml`, add both settings to the `app` service:
+
+```yaml
+    stop_grace_period: 120s
+    environment:
+      IMSIM_SHUTDOWN_NOTICE_SECONDS: ${IMSIM_SHUTDOWN_NOTICE_SECONDS:-60}
+```
+
+Without them, the container stops right away, as before. The notice first appears on the update after
+the one that installs this version, because the old container has to know how to show it.
+
+To skip the wait once it has started, send a second signal:
+`docker compose kill -s SIGTERM app`.
+
 ### PostgreSQL 18 upgrade
 
 The v1.1.0 Compose files use `postgres:18-alpine` and mount `postgres_data18` at
