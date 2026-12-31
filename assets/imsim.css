@@ -57,6 +57,10 @@
   --imsim-lesson-card-pad: 0.9rem;
   --imsim-lesson-card-gap: 0.55rem;
   --imsim-snapshot-column-gap: 2rem;
+  --imsim-snapshot-title-size: 1.22rem;
+  --imsim-snapshot-title-size-phone: 1.1rem;
+  --imsim-snapshot-title-size-landscape: 0.875rem;
+  --imsim-snapshot-label-size-landscape: 0.8125rem;
   --imsim-lesson-signal-card-overlap: var(--imsim-lesson-gap);
   --imsim-lesson-3-card-overlap: calc(var(--imsim-lesson-gap) + 0.55rem);
   --imsim-border-accent: 0.125rem;
@@ -1797,6 +1801,22 @@ body {
 .dashboard-shell.lesson-dashboard .panel-title-small {
   font-size: 1rem;
   margin-bottom: 0.55rem;
+}
+
+.dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .panel-title {
+  font-size: var(--imsim-snapshot-title-size);
+}
+
+/* On phones the snapshot is a sub-section, so its title sits below the card titles. */
+@media (max-width: 575.98px) {
+  .dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .panel-title {
+    font-size: var(--imsim-snapshot-title-size-phone);
+    white-space: nowrap;
+  }
+
+  .dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .lesson-disclosure-hint {
+    text-align: end;
+  }
 }
 
 .dashboard-shell.lesson-dashboard .status-value {
@@ -4769,6 +4789,16 @@ body {
     #dashboard-shell.lesson-dashboard:is(.lesson-level-1, .lesson-level-2)
     #lesson-snapshot-disclosure {
     display: none !important;
+  }
+
+  /* Level with the Inventory caption above it, with its own tables one step down. */
+  #app-theme #dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .panel-title {
+    font-size: var(--imsim-snapshot-title-size-landscape);
+    white-space: nowrap;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard #lesson-snapshot-disclosure .panel-title-small {
+    font-size: var(--imsim-snapshot-label-size-landscape);
   }
 
   #app-theme #dashboard-shell.lesson-dashboard .lesson-numbers-table caption {

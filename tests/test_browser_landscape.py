@@ -118,6 +118,34 @@ def test_landscape_lists_items_once_under_a_title(phone_page, level):
     assert page.locator(".lesson-landscape-numbers").is_hidden()
 
 
+def _font_size(page, selector):
+    return page.locator(selector).first.evaluate("e => parseFloat(getComputedStyle(e).fontSize)")
+
+
+@pytest.mark.parametrize("level", [4, 10])
+def test_phone_snapshot_title_stays_below_the_titles_around_it(phone_page, level):
+    page = phone_page(level, 390, 844)
+    page.locator("#lesson-snapshot-disclosure > summary").click()
+    snapshot = "#lesson-snapshot-disclosure .panel-title"
+    label = "#lesson-snapshot-disclosure .panel-title-small"
+
+    assert _font_size(page, label) < _font_size(page, snapshot)
+    assert _font_size(page, snapshot) < _font_size(page, "#inventory-panel .panel-title")
+    assert _font_size(page, snapshot) < _font_size(page, "#experience-title")
+
+    for width, height in ((920, 520), (844, 390)):
+        page.set_viewport_size({"width": width, "height": height})
+        page.locator(".lesson-landscape-numbers").wait_for(state="visible")
+        assert _font_size(page, label) < _font_size(page, snapshot)
+        assert _font_size(page, snapshot) <= _font_size(page, ".lesson-numbers-table caption")
+        assert _font_size(page, snapshot) < _font_size(page, "#experience-title")
+
+    # Desktop keeps the snapshot title level with the other card titles.
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.locator("#inventory-panel").wait_for(state="visible")
+    assert _font_size(page, snapshot) == _font_size(page, "#inventory-panel .panel-title")
+
+
 def test_landscape_hidden_controls_stay_reachable(phone_page):
     page = phone_page(2, 844, 390)
 

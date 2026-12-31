@@ -19,6 +19,8 @@
 - Lesson 1 uses the same layout as the other lessons, with a collapsible Lesson Snapshot below the
   chart and Inventory (#110).
 - In phone landscape, lessons show one compact Inventory table with a title instead of two (#108).
+- On phones, the Lesson Snapshot title is smaller than the titles around it and stays on one line
+  (#109).
 - Lesson 10's Inventory card includes SOQ, which was only in its snapshot before.
 
 ## Fixed
