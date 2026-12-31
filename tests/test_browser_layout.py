@@ -460,9 +460,9 @@ def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_p
             for name in ["inventory-panel", "service-panel"]:
                 if name in cards:
                     assert abs(cards[name]["width"] - main_width) <= 2, context
-            if "inventory-panel" in cards:
-                gap = cards["service-panel"]["y"] - cards["inventory-panel"]["bottom"]
-                assert gap >= 8, context
+            assert "inventory-panel" in cards, context
+            gap = cards["service-panel"]["y"] - cards["inventory-panel"]["bottom"]
+            assert gap >= 8, context
             if "costs-panel" in cards and "sales-panel" in cards:
                 costs, sales = cards["costs-panel"], cards["sales-panel"]
                 if width >= 768:

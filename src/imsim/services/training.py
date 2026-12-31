@@ -464,6 +464,7 @@ LESSON_DEFINITIONS: tuple[LevelDefinition, ...] = (
             "safety_allowance",
             "pna",
             "op",
+            "soq",
         ),
         allowed_actions=frozenset({"guided_po", "custom_order"}),
         win_conditions={"fill_rate_min": 0.95, "avg_inventory_value_max": 10500.0},

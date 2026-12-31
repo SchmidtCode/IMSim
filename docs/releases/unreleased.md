@@ -14,6 +14,12 @@
   usage is still what sessions save.
 - Usage per month is called "Monthly Usage" in the Add Item form, the upload headers and the example
   files, which now share the same headers. Files with the earlier headers still import.
+- Every lesson lists its items once, in an Inventory card. The Lesson Snapshot no longer repeats that
+  table, and lesson 2's Goal Check is gone because Objectives already shows it (#108).
+- Lesson 1 uses the same layout as the other lessons, with a collapsible Lesson Snapshot below the
+  chart and Inventory (#110).
+- In phone landscape, lessons show one compact Inventory table with a title instead of two (#108).
+- Lesson 10's Inventory card includes SOQ, which was only in its snapshot before.
 
 ## Fixed
 

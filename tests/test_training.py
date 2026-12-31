@@ -318,7 +318,8 @@ def test_lesson_snapshot_is_collapsed_for_supporting_lessons():
     assert getattr(level_three_children[0], "open", None) is None
     assert isinstance(level_six_children[0], html.Details)
     assert getattr(level_six_children[0], "open", None) is None
-    assert not isinstance(level_one_children[0], html.Details)
+    assert isinstance(level_one_children[0], html.Details)
+    assert getattr(level_one_children[0], "open", None) is None
 
 
 def test_refresh_inventory_figure_returns_patch_when_schema_is_stable():
@@ -462,6 +463,21 @@ def test_lesson_snapshots_share_one_title_and_heading_style():
         )
         assert headings, level_index
         assert all(h.children[0].className == "panel-title-small" for h in headings), level_index
+
+
+def test_lesson_snapshots_leave_item_tables_to_the_inventory_card():
+    for level in academy_levels():
+        state = build_level_state(level.level_id)
+        snapshot, numbers = service_card_children(state)
+
+        titles = _find_all(snapshot, lambda c: getattr(c, "className", None) == "panel-title-small")
+        headings = [title.children for title in titles]
+        assert "Inventory" not in headings, level.index
+        assert "Goal Check" not in headings, level.index
+        assert "inventory" in level.visible_panels, level.index
+        # Phone landscape swaps the grid for this table, so it needs its own title.
+        captions = _find_all(numbers, lambda c: isinstance(c, html.Caption))
+        assert [c.children for c in captions] == ["Inventory"], level.index
 
 
 def test_lesson_notes_do_not_reuse_the_snapshot_disclosure_id():

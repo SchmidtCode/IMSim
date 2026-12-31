@@ -347,7 +347,7 @@ def build_inventory_table(state: SimulationState):
             "pagination": False,
         }
         min_height = "7.5rem"
-        if level is not None and level.index in (2, 3, 6):
+        if level is not None and level.index in (1, 2, 3, 6):
             min_height = "5rem"
         grid_style = {"height": "auto", "minHeight": min_height, "width": "100%"}
     grid_props: dict[str, object] = {}
