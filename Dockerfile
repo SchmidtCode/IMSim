@@ -8,15 +8,19 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+RUN groupadd --system imsim && useradd --system --gid imsim --home-dir /app imsim
+
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src ./src
 COPY assets ./assets
 COPY examples ./examples
 
-# uv is only mounted for this step. The app doesn't need it, so it stays out of the image.
+# uv is only mounted for this step. The app doesn't need it, so it and its
+# download cache stay out of the image. Setting the owner in the same step avoids
+# storing every package twice.
 RUN --mount=from=uv,source=/uv,target=/bin/uv \
-    uv sync --frozen --no-dev --no-python-downloads
-RUN groupadd --system imsim && useradd --system --gid imsim --home-dir /app imsim && chown -R imsim:imsim /app
+    uv sync --frozen --no-dev --no-python-downloads --no-cache \
+    && chown -R imsim:imsim /app
 
 ENV PATH="/app/.venv/bin:$PATH"
 ENV IMSIM_HOST=0.0.0.0

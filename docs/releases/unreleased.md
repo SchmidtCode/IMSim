@@ -35,6 +35,7 @@
   floating-point error. In lesson 11, one item becomes due a day earlier.
 - The container image no longer includes the `uv` build tool, which carried a vulnerable copy of the
   Rust `zip` package (CVE-2026-115905). The app never used it.
+- The container image is about a third smaller, because it no longer stores the packages twice.
 
 ## Removed
 
