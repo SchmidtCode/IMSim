@@ -15,6 +15,15 @@ def safe_div(numerator: float, denominator: float) -> float:
         return 0.0
 
 
+def drop_float_error(quantity: float) -> float:
+    """Round to a millionth of a unit, so a quantity that should be 119 isn't 118.99999999999999.
+
+    Ordering compares PNA with OP and LP and rounds up to packs. Without this, noise in
+    the last digit can skip an order or add a pack.
+    """
+    return round(quantity, 6)
+
+
 def daily_hit_rate(hits_per_month: float, days_per_month: float) -> float:
     """Order lines per day. Hits count orders, so they are not a UsageRate."""
     return hits_per_month / days_per_month
@@ -41,19 +50,19 @@ def safety_stock_qty(
 
 
 def critical_point_qty(daily_usage_rate: UsageRate, lead_time_days: float) -> float:
-    return daily_usage_rate.usage(lead_time_days)
+    return drop_float_error(daily_usage_rate.usage(lead_time_days))
 
 
 def calculate_op(
     daily_usage_rate: UsageRate, lead_time_days: float, safety_allowance: float
 ) -> float:
-    return daily_usage_rate.usage(lead_time_days) + safety_stock_qty(
-        daily_usage_rate, lead_time_days, safety_allowance
-    )
+    safety_stock = safety_stock_qty(daily_usage_rate, lead_time_days, safety_allowance)
+    return drop_float_error(daily_usage_rate.usage(lead_time_days) + safety_stock)
 
 
 def calculate_lp(daily_usage_rate: UsageRate, global_settings: GlobalSettings, op: float) -> float:
-    return op + daily_usage_rate.usage(planning_review_cycle_days(global_settings))
+    review_cycle_usage = daily_usage_rate.usage(planning_review_cycle_days(global_settings))
+    return drop_float_error(op + review_cycle_usage)
 
 
 def calculate_eoq(monthly_usage: float, item_cost: float, global_settings: GlobalSettings) -> float:
@@ -71,12 +80,12 @@ def calculate_oq(eoq: float, monthly_usage: float) -> float:
 
 def round_up_to_pack(qty: float, pack: float) -> float:
     pack = max(1.0, float(pack))
-    return math.ceil(max(0.0, qty) / pack) * pack
+    return math.ceil(drop_float_error(max(0.0, qty) / pack)) * pack
 
 
 def round_down_to_pack(qty: float, pack: float) -> float:
     pack = max(1.0, float(pack))
-    return math.floor(max(0.0, qty) / pack) * pack
+    return math.floor(drop_float_error(max(0.0, qty) / pack)) * pack
 
 
 def round_to_pack(qty: float, pack: float) -> float:
@@ -93,7 +102,7 @@ def calculate_soq(item: InventoryItem) -> float:
 
 
 def calculate_surplus_line(lp: float, oq: float) -> float:
-    return lp + oq
+    return drop_float_error(lp + oq)
 
 
 def item_on_order(item: InventoryItem) -> float:
@@ -101,7 +110,9 @@ def item_on_order(item: InventoryItem) -> float:
 
 
 def compute_item_pna(item: InventoryItem) -> float:
-    return float(item.on_hand) + float(item_on_order(item)) - float(item.backorder)
+    return drop_float_error(
+        float(item.on_hand) + float(item_on_order(item)) - float(item.backorder)
+    )
 
 
 def update_planning_fields(item: InventoryItem, global_settings: GlobalSettings) -> InventoryItem:

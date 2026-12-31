@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from fractions import Fraction
 
 import pytest
 
@@ -8,6 +9,8 @@ from imsim.models import GlobalSettings, SimulationState, UsageRate
 from imsim.services.asq import apply_asq_month_end
 from imsim.services.planning import (
     calculate_eoq,
+    calculate_lp,
+    calculate_op,
     calculate_oq,
     calculate_soq,
     calculate_surplus_line,
@@ -136,6 +139,50 @@ def test_usage_rate_quantities():
 
     assert safety_stock_qty(rate, 14, 0.5) == 14
     assert critical_point_qty(rate, 14) == 28
+
+
+def test_item_exactly_on_its_line_point_is_ordered():
+    item = create_inventory_item(
+        monthly_usage=34,
+        lead_time=42,
+        item_cost=100,
+        pna=119,
+        safety_allowance=1.0,
+        standard_pack=1,
+        global_settings=GlobalSettings(),
+        hits_per_month=5,
+    )
+
+    assert (item.op, item.lp) == (102, 119)
+    assert item.soq == 20
+
+
+@pytest.mark.parametrize("days_per_month", [28, 30])
+def test_whole_number_thresholds_are_exact(days_per_month):
+    settings = GlobalSettings(days_per_month=days_per_month)
+    checked = 0
+    for usage in range(1, 101):
+        rate = UsageRate.from_monthly_usage(usage, days_per_month)
+        for lead_time in range(1, 91):
+            for safety_pct in (0, 25, 50, 100):
+                exact_op = Fraction(usage * lead_time, days_per_month) * (
+                    1 + Fraction(safety_pct, 100)
+                )
+                cycle_months = Fraction(round(14 / days_per_month * 100), 100)
+                exact_lp = exact_op + usage * cycle_months
+                op = calculate_op(rate, lead_time, safety_pct / 100)
+                if exact_op.denominator == 1:
+                    assert op == exact_op, (usage, lead_time, safety_pct)
+                    checked += 1
+                if exact_lp.denominator == 1:
+                    assert calculate_lp(rate, settings, op) == exact_lp, (usage, lead_time)
+                    checked += 1
+    assert checked > 1000
+
+
+def test_pack_rounding_ignores_float_error():
+    assert round_up_to_pack(29.000000000000004, 1) == 29
+    assert round_up_to_pack(29.001, 1) == 30
 
 
 def test_daily_hit_rate_uses_days_per_month():

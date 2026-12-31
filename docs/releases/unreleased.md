@@ -11,13 +11,15 @@
   decides whether the buy clears its $7,500 target.
 - Changing Days per month in Global Parameters now recalculates OP as well.
 - Usage conversions go through one `UsageRate` class that stores units per day (#103). Monthly
-  usage is still what sessions save, and results don't change.
+  usage is still what sessions save.
 - Usage per month is called "Monthly Usage" in the Add Item form, the upload headers and the example
   files, which now share the same headers. Files with the earlier headers still import.
 
 ## Fixed
 
 - `examples/Example.xlsx` imports. Its usage header was not recognized before.
+- An item exactly on its LP is ordered, and orders no longer gain an extra unit or pack from
+  floating-point error. In lesson 11, one item becomes due a day earlier.
 
 ## Removed
 
