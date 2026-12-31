@@ -479,15 +479,19 @@ def test_lessons_use_available_width_and_keep_snapshot_below_inventory(browser_p
     assert errors == []
 
 
-@pytest.mark.parametrize("width", [576, 820])
-def test_expanded_lesson_snapshot_headers_fit(browser_page, width):
+# Lesson 9 has the narrowest snapshot on desktop.
+@pytest.mark.parametrize(
+    ("level", "width"),
+    [(14, 576), (14, 820), (9, 1200), (14, 1200), (14, 1280), (14, 1366), (9, 1440), (14, 1440)],
+)
+def test_expanded_lesson_snapshot_headers_fit(browser_page, level, width):
     from playwright.sync_api import expect
 
     page, url, errors = browser_page
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(url, wait_until="networkidle")
     _unlock_academy(page)
-    page.locator("#academy-level-14-button").click()
+    page.locator(f"#academy-level-{level}-button").click()
     page.locator("#lesson-intro-dismiss-button").click()
     page.locator("#lesson-snapshot-disclosure summary").click()
     expect(page.locator("#lesson-snapshot-disclosure")).to_have_attribute("open", "")

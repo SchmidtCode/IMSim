@@ -28,6 +28,8 @@
 - On phones, the Lesson Snapshot lists its values in label and value rows, so column headers no longer
   split in the middle of a word (#122).
 - The Lesson Snapshot title lines up with the hint beside it (#123).
+- On desktop, Lesson Snapshot headers stay inside their columns. The Service and Position tables stack
+  when they don't fit side by side (#125).
 - `examples/Example.xlsx` imports. Its usage header was not recognized before.
 - An item exactly on its LP is ordered, and orders no longer gain an extra unit or pack from
   floating-point error. In lesson 11, one item becomes due a day earlier.

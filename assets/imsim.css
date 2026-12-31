@@ -57,6 +57,7 @@
   --imsim-lesson-card-pad: 0.9rem;
   --imsim-lesson-card-gap: 0.55rem;
   --imsim-snapshot-column-gap: 2rem;
+  --imsim-size-snapshot-table-min: 29.5rem;
   --imsim-snapshot-title-size: 1.22rem;
   --imsim-snapshot-title-size-phone: 1.1rem;
   --imsim-snapshot-title-size-landscape: 0.875rem;
@@ -1876,6 +1877,25 @@ body {
   #service-panel
   .lesson-snapshot-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+}
+
+/* Service has the most headers and the longest one last. Give that column more room,
+   and stack the two tables when Service can't fit its headers beside Position. */
+@media (min-width: 1200px) {
+  #dashboard-shell.lesson-dashboard #service-panel .lesson-snapshot-grid {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, var(--imsim-size-snapshot-table-min)), 1fr)
+    );
+  }
+
+  #dashboard-shell.lesson-dashboard
+    #service-panel
+    .lesson-snapshot-grid
+    .lesson-service-table
+    th:nth-child(5) {
+    width: 26%;
+  }
 }
 
 .dashboard-shell.lesson-dashboard.lesson-level-18
