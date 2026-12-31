@@ -1,12 +1,19 @@
 from __future__ import annotations
 
+import json
 from dataclasses import asdict
 from fractions import Fraction
 
 import pytest
 
-from imsim.models import GlobalSettings, SimulationState, UsageRate
-from imsim.services.asq import apply_asq_month_end
+from imsim.models import (
+    GlobalSettings,
+    InventoryItem,
+    MonthlySales,
+    SimulationState,
+    UsageRate,
+)
+from imsim.services.asq import apply_asq, apply_asq_month_end
 from imsim.services.planning import (
     calculate_eoq,
     calculate_lp,
@@ -363,28 +370,157 @@ def test_soq_branch_logic_is_unchanged():
     assert calculate_soq(item) == 15
 
 
-def test_asq_month_end_can_raise_op():
+def _asq_state(**settings) -> tuple[SimulationState, InventoryItem]:
+    """One $10 item with a raw OP of 10: 20 a month, 14 days of lead time, no safety stock."""
     state = SimulationState()
-    state.items.append(
-        create_inventory_item(
-            monthly_usage=40,
-            lead_time=30,
-            item_cost=100,
-            pna=10,
-            safety_allowance=0.1,
-            standard_pack=1,
-            global_settings=state.global_settings,
-            hits_per_month=10,
-        )
+    for name, value in settings.items():
+        setattr(state.global_settings.asq, name, value)
+    item = create_inventory_item(
+        monthly_usage=20,
+        lead_time=14,
+        item_cost=10,
+        pna=10,
+        safety_allowance=0,
+        standard_pack=1,
+        global_settings=state.global_settings,
+        hits_per_month=4,
     )
-    item = state.items[0]
-    baseline = item.op
+    assert item.op == item.op_base_raw == 10
+    state.items.append(item)
+    return state, item
+
+
+def _finish_month(state: SimulationState, hits: int, usage: float) -> int:
+    state.day += 28
+    for item in state.items:
+        item.asq_hits_period = hits
+        item.asq_usage_period = usage
+    return apply_asq_month_end(state)
+
+
+def test_asq_month_end_raises_op_and_keeps_the_raw_op():
+    state, item = _asq_state()
+
+    assert _finish_month(state, hits=4, usage=80) == 1
+
+    assert (item.op, item.op_base_raw) == (20, 10)
+    assert item.lp == 20 + 10  # ASQ OP plus the normal 14-day review cycle
+    assert (item.asq_hits_period, item.asq_usage_period) == (0, 0)
+
+
+def test_asq_averages_up_to_six_months_of_sales():
+    state, item = _asq_state()
+
+    _finish_month(state, hits=1, usage=100)
+    assert (item.asq_last_value, item.asq_last_hits) == (100, 1)
+    for _ in range(5):
+        _finish_month(state, hits=1, usage=20)
+    assert (item.asq_last_value, item.asq_last_hits) == (200 / 6, 6)
+
+    _finish_month(state, hits=1, usage=20)  # The first month drops out.
+    assert (item.asq_last_value, item.asq_last_hits) == (20, 6)
+    assert len(item.asq_history) == 6
+
+
+def test_op_returns_to_the_raw_op_when_asq_no_longer_supports_it():
+    state, item = _asq_state()
+    _finish_month(state, hits=4, usage=80)
+    assert item.op == 20
+
+    assert _finish_month(state, hits=8, usage=52) == 1  # 132 / 12 = 11
+    assert (item.op, item.lp) == (11, 21)
+    assert _finish_month(state, hits=12, usage=60) == 1  # 192 / 24 = 8, below the raw OP
+    assert (item.op, item.lp) == (10, 20)
+    assert _finish_month(state, hits=12, usage=60) == 0
+
+
+def test_asq_minimum_hits_count_the_whole_history():
+    state, item = _asq_state(min_hits=3)
+
+    assert _finish_month(state, hits=2, usage=40) == 0
+    assert item.op == 10
+    assert _finish_month(state, hits=1, usage=20) == 1
+    assert item.op == 20
+
+
+def test_asq_max_diff_skips_the_raise_and_logs_it_once_a_day():
+    state, item = _asq_state(max_amount_diff=100)
+
+    _finish_month(state, hits=4, usage=80)  # +10 units at $10 is exactly the limit
+    assert item.op == 20
+    assert state.exception_center == []
+
+    _finish_month(state, hits=4, usage=160)  # 240 / 8 = 30, which adds $200
+    assert item.op == 10
+    apply_asq(state)
+    assert [record.code for record in state.exception_center] == ["ASQ_MAX_DIFF_EXCEEDED"]
+
+
+def test_applying_asq_now_counts_the_current_month_without_closing_it():
+    state, item = _asq_state()
+    _finish_month(state, hits=4, usage=40)
     item.asq_hits_period = 4
-    item.asq_usage_period = baseline * 6
-    summary = apply_asq_month_end(state)
-    assert summary["changed"] == 1
-    assert item.op > baseline
-    assert item.asq_hits_period == 0
+    item.asq_usage_period = 120.0
+
+    assert apply_asq(state) == 1
+    assert apply_asq(state) == 0
+
+    assert item.op == 20  # 160 / 8
+    assert (item.asq_hits_period, item.asq_usage_period) == (4, 120)
+    assert len(item.asq_history) == 1
+
+
+def test_changed_settings_recheck_the_latest_asq():
+    state, item = _asq_state()
+    _finish_month(state, hits=4, usage=80)
+    settings = state.global_settings
+
+    settings.asq.min_hits = 5
+    update_settings_related_values(item, settings)
+    assert item.op == 10
+
+    settings.asq.min_hits = 3
+    update_settings_related_values(item, settings)
+    assert item.op == 20
+
+    settings.asq.enabled = False
+    update_settings_related_values(item, settings)
+    assert item.op == 10
+
+
+def test_changing_days_per_month_keeps_a_supported_asq_raise():
+    state, item = _asq_state()
+    _finish_month(state, hits=4, usage=80)
+
+    change_days_per_month(state, 20)
+    assert (item.op_base_raw, item.op) == (14, 20)
+
+    change_days_per_month(state, 10)
+    assert (item.op_base_raw, item.op) == (28, 28)
+
+
+def test_asq_history_is_saved_with_the_session():
+    state, item = _asq_state()
+    _finish_month(state, hits=4, usage=80)
+
+    loaded = SimulationState.from_dict(json.loads(json.dumps(state.to_dict()))).items[0]
+
+    assert loaded.asq_history == [MonthlySales(hits=4, usage=80)]
+    assert (loaded.asq_last_value, loaded.asq_last_hits) == (20, 4)
+    assert (loaded.op, loaded.op_base_raw) == (20, 10)
+
+
+def test_session_saved_before_asq_history_keeps_its_op_until_the_next_month_end():
+    state, item = _asq_state()
+    _finish_month(state, hits=4, usage=80)
+    saved = state.to_dict()
+    del saved["items"][0]["asq_history"], saved["items"][0]["asq_last_hits"]
+
+    loaded = SimulationState.from_dict(saved)
+    assert loaded.items[0].op == 20
+
+    _finish_month(loaded, hits=4, usage=60)
+    assert loaded.items[0].op == 15
 
 
 def test_tick_state_updates_inventory_and_cost_buckets(monkeypatch):

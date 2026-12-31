@@ -35,6 +35,7 @@ _GLOSSARY_ENTRIES = (
     ("Daily usage", "Usage rate divided by day basis."),
     ("Lead time", "The time between placing an order and receiving it."),
     ("OP", "Order point. The level where replenishment should begin."),
+    ("Raw OP", "The order point from usage, lead time, and safety stock, before ASQ."),
     (
         "Safety stock",
         "Extra stock added to protect against normal demand or lead-time variation.",
@@ -71,7 +72,8 @@ _GLOSSARY_ENTRIES = (
     ),
     (
         "ASQ",
-        "Average sales quantity. Keep locked until advanced and certification content.",
+        "Average sales quantity. Units sold divided by hits over up to six months. When it is "
+        "higher than the raw OP, it can become the OP.",
     ),
 )
 

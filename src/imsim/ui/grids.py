@@ -243,6 +243,7 @@ def build_inventory_rows(state: SimulationState) -> list[dict[str, float | int]]
                 "item_cost": round(item.item_cost, 2),
                 "lead_time": round(item.lead_time, 2),
                 "op": round(item.op, 2),
+                "op_base_raw": round(item.op_base_raw, 2),
                 "lp": round(item.lp, 2),
                 "eoq": round(item.eoq, 2),
                 "oq": round(item.oq, 2),
@@ -271,6 +272,7 @@ def build_inventory_table(state: SimulationState):
         "item_cost": ("item_cost", "Cost"),
         "lead_time": ("lead_time", "Lead Time"),
         "op": ("op", "OP"),
+        "op_base_raw": ("op_base_raw", "Raw OP"),
         "lp": ("lp", "LP"),
         "eoq": ("eoq", "EOQ"),
         "oq": ("oq", "OQ"),
@@ -300,6 +302,7 @@ def build_inventory_table(state: SimulationState):
         "backorder": {"minWidth": 128},
         "pna": {"minWidth": 108},
         "op": {"minWidth": 96},
+        "op_base_raw": {"minWidth": 108},
         "lp": {"minWidth": 96},
         "oq": {"minWidth": 96},
         "eoq": {"minWidth": 96},
@@ -321,6 +324,8 @@ def build_inventory_table(state: SimulationState):
         column_def: dict[str, object] = {"field": field, "headerName": header}
         if key == "soq":
             column_def["headerTooltip"] = "Suggested order quantity."
+        if key == "op_base_raw":
+            column_def["headerTooltip"] = "Order point before the ASQ adjustment."
         if key == "item":
             column_def["pinned"] = "left"
         else:

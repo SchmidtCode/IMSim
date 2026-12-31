@@ -21,6 +21,12 @@
 - In phone landscape, lessons show one compact Inventory table with a title instead of two (#108).
 - On phones, the Lesson Snapshot title is smaller than the titles around it and stays on one line
   (#109).
+- ASQ works more like CSD (#117). It averages up to six months of sales instead of one, and Min Hits
+  counts hits across those months.
+- Month-end, Apply ASQ Now and settings changes start from the raw order point, then use ASQ only if
+  it is higher and within the limits. An order point that ASQ raised can now come back down.
+- Apply ASQ Now includes the current month so far and no longer starts a new month.
+- The certification lesson and the simulator show Raw OP next to OP.
 - Lesson 10's Inventory card includes SOQ, which was only in its snapshot before.
 
 ## Fixed
@@ -45,6 +51,8 @@
 
 ## Upgrading
 
+- Sessions saved by earlier releases have no ASQ history yet. An order point ASQ had raised stays
+  until the next month-end or settings change, and is then recalculated.
 - Saved sessions keep their usage and days per month. Going back to an earlier version afterward
   doesn't: it reads usage as zero from sessions saved by this release.
 - Sessions saved before this release keep 30 days per month. Restart the lesson, reset the
