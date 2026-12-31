@@ -33,6 +33,8 @@
 - `examples/Example.xlsx` imports. Its usage header was not recognized before.
 - An item exactly on its LP is ordered, and orders no longer gain an extra unit or pack from
   floating-point error. In lesson 11, one item becomes due a day earlier.
+- The container image no longer includes the `uv` build tool, which carried a vulnerable copy of the
+  Rust `zip` package (CVE-2026-115905). The app never used it.
 
 ## Removed
 

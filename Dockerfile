@@ -1,6 +1,7 @@
-FROM python:3.15.3-slim-bookworm
+# A named stage, so Dependabot can update uv.
+FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.14 /uv /uvx /bin/
+FROM python:3.15.3-slim-bookworm
 
 WORKDIR /app
 
@@ -12,7 +13,9 @@ COPY src ./src
 COPY assets ./assets
 COPY examples ./examples
 
-RUN uv sync --frozen --no-dev --no-python-downloads
+# uv is only mounted for this step. The app doesn't need it, so it stays out of the image.
+RUN --mount=from=uv,source=/uv,target=/bin/uv \
+    uv sync --frozen --no-dev --no-python-downloads
 RUN groupadd --system imsim && useradd --system --gid imsim --home-dir /app imsim && chown -R imsim:imsim /app
 
 ENV PATH="/app/.venv/bin:$PATH"
