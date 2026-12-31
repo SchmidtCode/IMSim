@@ -94,7 +94,7 @@
   --imsim-landscape-formula: 1.5rem;
   --imsim-landscape-side: clamp(18rem, 40vw, 22rem);
   --imsim-landscape-control: 2.5rem;
-  --imsim-landscape-link-width: 8rem;
+  --imsim-landscape-return-width: 8.5rem;
   --imsim-landscape-chart-height: calc(
     100dvh - 2 * var(--imsim-landscape-pad) - var(--imsim-landscape-head) -
       var(--imsim-landscape-formula) - 2 * var(--imsim-landscape-gap)
@@ -4658,39 +4658,47 @@ body {
     max-width: none !important;
   }
 
+  /* Quiet outlined buttons, so Start and the order action stay the strongest controls. */
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#experience-reference-button, #return-to-menu-button, #reset-button, #theme-toggle) {
+    min-height: var(--imsim-landscape-head);
+    margin: 0;
+    padding: 0 0.625rem;
+    border: 1px solid var(--imsim-line);
+    border-radius: var(--imsim-radius-lg);
+    background: var(--imsim-surface);
+    color: var(--imsim-ink);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#experience-reference-button, #return-to-menu-button, #reset-button, #theme-toggle):not(
+      :focus-visible
+    ) {
+    box-shadow: none;
+  }
+
+  #app-theme #dashboard-shell.lesson-dashboard
+    :is(#experience-reference-button, #return-to-menu-button, #reset-button, #theme-toggle):hover {
+    border-color: var(--imsim-muted);
+  }
+
   #app-theme #dashboard-shell.lesson-dashboard
     :is(#experience-reference-button, #return-to-menu-button) {
     grid-area: tools;
     align-self: center;
-    min-height: var(--imsim-landscape-head);
-    margin: 0;
-    padding: 0 0.25rem;
-    border: 0;
-    border-radius: var(--imsim-radius-md);
-    background: transparent;
-    box-shadow: none;
-    color: var(--imsim-muted);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    transition: color 120ms ease-out;
-  }
-
-  #app-theme #dashboard-shell.lesson-dashboard
-    :is(#experience-reference-button, #return-to-menu-button):hover {
-    color: var(--imsim-ink);
+    justify-self: end;
   }
 
   #app-theme #dashboard-shell.lesson-dashboard #return-to-menu-button {
-    justify-self: end;
-    justify-content: flex-end;
-    width: var(--imsim-landscape-link-width) !important;
-    text-align: end;
+    width: var(--imsim-landscape-return-width) !important;
   }
 
   #app-theme #dashboard-shell.lesson-dashboard #experience-reference-button {
-    justify-self: end;
     width: auto !important;
-    margin-right: calc(var(--imsim-landscape-link-width) + 0.5rem);
+    margin-right: calc(var(--imsim-landscape-return-width) + var(--imsim-landscape-gap));
   }
 
   /* The formula is the lesson in one line. Long ones scroll sideways. */
@@ -5037,19 +5045,10 @@ body {
     font-variant-numeric: tabular-nums;
   }
 
+  /* The two share the row evenly. */
   #app-theme #dashboard-shell.lesson-dashboard :is(#reset-button, #theme-toggle) {
     grid-area: lesson-tools;
-    width: auto !important;
-    min-height: 2.25rem;
-    margin: 0;
-    padding: 0 0.75rem;
-    border: 1px solid var(--imsim-line);
-    border-radius: var(--imsim-radius-lg);
-    background: var(--imsim-surface);
-    box-shadow: none;
-    color: var(--imsim-ink);
-    font-size: 0.8125rem;
-    font-weight: 500;
+    width: calc((100% - var(--imsim-landscape-gap)) / 2) !important;
   }
 
   #app-theme #dashboard-shell.lesson-dashboard #reset-button {

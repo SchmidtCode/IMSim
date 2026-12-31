@@ -25,6 +25,8 @@
 
 ## Fixed
 
+- In phone landscape, Reference and Return to Academy look like buttons (#111), Restart Lesson and
+  Light Mode share their row evenly (#112), and all four show a keyboard focus ring again.
 - On phones, the Lesson Snapshot lists its values in label and value rows, so column headers no longer
   split in the middle of a word (#122).
 - The Lesson Snapshot title lines up with the hint beside it (#123).
