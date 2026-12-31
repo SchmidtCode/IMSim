@@ -188,6 +188,42 @@ def test_snapshot_title_lines_up_with_its_hint(phone_page, width, height):
     assert (title["top"] + title["bottom"]) == pytest.approx(hint["top"] + hint["bottom"], abs=2)
 
 
+@pytest.mark.parametrize(("width", "height"), [(568, 320), (844, 390), (920, 520)])
+def test_landscape_secondary_controls_look_like_buttons(phone_page, width, height):
+    page = phone_page(10, width, height)
+    reference, back, reset, theme = (
+        "#experience-reference-button",
+        "#return-to-menu-button",
+        "#reset-button",
+        "#theme-toggle",
+    )
+
+    page.keyboard.press("Tab")  # Keyboard use, so focus() below shows the focus ring.
+    for selector in (reference, back, reset, theme):
+        button = page.locator(selector)
+        box = _box(page, selector)
+        assert box["bottom"] - box["top"] >= 32, selector
+        assert button.evaluate("e => e.scrollWidth <= e.clientWidth"), selector
+        border = button.evaluate(
+            "e => [getComputedStyle(e).borderTopWidth, getComputedStyle(e).borderTopStyle]"
+        )
+        assert border == ["1px", "solid"], selector
+        button.focus()
+        assert button.evaluate("e => getComputedStyle(e).boxShadow") != "none", selector
+
+    # Reference and Return sit side by side, clear of the title.
+    assert _box(page, "#experience-title")["right"] <= _box(page, reference)["left"]
+    assert _box(page, reference)["right"] < _box(page, back)["left"]
+
+    # Restart and the theme button fill the rail in two equal columns.
+    rail = _box(page, ".session-speed-block")
+    left, right = _box(page, reset), _box(page, theme)
+    assert left["left"] == pytest.approx(rail["left"], abs=1)
+    assert right["right"] == pytest.approx(rail["right"], abs=1)
+    assert left["right"] - left["left"] == pytest.approx(right["right"] - right["left"], abs=1)
+    assert 4 <= right["left"] - left["right"] <= 12
+
+
 def test_landscape_hidden_controls_stay_reachable(phone_page):
     page = phone_page(2, 844, 390)
 
